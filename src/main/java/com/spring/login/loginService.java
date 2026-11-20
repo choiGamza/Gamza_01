@@ -5,7 +5,6 @@ import com.spring.vo.UserVO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
-import org.springframework.web.servlet.ModelAndView;
 
 import javax.servlet.http.HttpSession;
 import java.util.HashMap;
@@ -14,69 +13,43 @@ import java.util.Map;
 @Service
 public class loginService {
 
-    @Autowired
+    // TODO: DB 연동 및 계정 시스템 재구축 전 임시 고정 계정
+    private static final String TEMP_ADMIN_ID = "admin";
+    private static final String TEMP_ADMIN_PW = "admin";
+
+    @Autowired(required = false)
     loginMapper mapper;
 
-    @Autowired
+    @Autowired(required = false)
     private JavaMailSender mailSenderObj;
 
-    public Map<String,Object> login(Map<String,Object> map, HttpSession session) {
-        ModelAndView model = new ModelAndView();
+    public Map<String, Object> login(Map<String, Object> map, HttpSession session) {
+        Map<String, Object> result = new HashMap<String, Object>();
 
-        Map<String,Object> result = new HashMap<String,Object>();
+        String userId = map != null && map.get("userId") != null ? String.valueOf(map.get("userId")) : "";
+        String userPw = map != null && map.get("userPw") != null ? String.valueOf(map.get("userPw")) : "";
 
-        UserVO ret = mapper.login(map);
-
-        if(ret != null) {
-            session.setAttribute("userInfo", ret);
+        if (TEMP_ADMIN_ID.equals(userId) && TEMP_ADMIN_PW.equals(userPw)) {
+            UserVO adminUser = UserVO.builder()
+                    .seq(1)
+                    .userId(TEMP_ADMIN_ID)
+                    .userName("admin")
+                    .deleteFlag(0)
+                    .build();
+            session.setAttribute("userInfo", adminUser);
             result.put("Success", "true");
-        }else{
-            session.setAttribute("userInfo", "");
+        } else {
+            session.removeAttribute("userInfo");
             result.put("Success", "false");
         }
         return result;
     }
 
-    public Map<String,Object> findPassword(UserVO vo) {
-        Map<String,Object> result = new HashMap<String,Object>();
-        Map<String,Object> map = mapper.FindPwSuccess(vo);
-
-        result.put("userInfo", map);
-
+    public Map<String, Object> findPassword(UserVO vo) {
+        Map<String, Object> result = new HashMap<String, Object>();
+        // TODO: DB 및 메일 설정 연동 후 비밀번호 재설정 로직 재구현
+        result.put("Success", "false");
+        result.put("message", "계정 시스템 재구성 중입니다.");
         return result;
-
-//        if(ret == 1) {
-//
-//            organizationService.FindPwUpdate(dto);		// 바뀐 비밀번호
-//
-//            emailSubject = dto.getName()+" 님 TheJoen 초기화된 비밀 번호 입니다.";
-//            emailMessage = "변경된 비밀번호 : " + bwf + " 정보변경에서 비밀번호를 변경해주세요.";
-//            emailToRecipient = dto.getEmail();
-//
-//            System.out.println("\nReceipient?= " + emailToRecipient + ", Subject?= " + emailSubject + ", Message?= " + emailMessage + "\n");
-//
-//            SimpleMailMessage simpleEmail = new SimpleMailMessage();
-//            simpleEmail.setTo(emailToRecipient);
-//            simpleEmail.setSubject(emailSubject);
-//            simpleEmail.setText(emailMessage);
-//
-//            mailSenderObj.send(simpleEmail);			// email 전송
-//
-//            response.setContentType("text/html; charset=UTF-8");
-//            PrintWriter out = response.getWriter();
-//            out.println("<script>alert('새로운 비밀번호를 email로 보내드렸습니다.');history.back();</script>");
-//            out.close();
-//
-//            return "Main/login";
-//        }
-//        else {
-//            System.out.println("id 또는 name 또는 email 불일치");
-//            response.setContentType("text/html; charset=UTF-8");
-//            PrintWriter out = response.getWriter();
-//            out.println("<script>alert('id 또는 name 또는 email 불일치.');history.back();</script>");
-//            out.close();
-//            return "Main/login";
-//        }
-
     }
 }

@@ -15,7 +15,7 @@ public interface TaskDaoInterface {
 	public int updateTask(TaskDto dto);
 	public int deleteTask(TaskDto dto);
 	public int deleteAllTask(String id);
-//----------------------------ÆÀÇÁ·ÎÁ§Æ®---------------------------------
+//----------------------------íŒ€í”„ë¡œì íŠ¸---------------------------------
    public int addProject(String title,String id,int maxGroup);
    public int maxGroup();
    public List<projectmemberDto> projectmemberList(String id);

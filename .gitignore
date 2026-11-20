@@ -1,21 +1,7 @@
-### Java template
-
-.classpath
-.project
-.settings/
-# Compiled class file
+### Java / Maven ###
 *.class
-
-# Log file
 *.log
-
-# BlueJ files
-*.ctxt
-
-# Mobile Tools for Java (J2ME)
-.mtj.tmp/
-
-# Package Files #
+target/
 *.jar
 *.war
 *.nar
@@ -23,32 +9,22 @@
 *.zip
 *.tar.gz
 *.rar
-
-# virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
 hs_err_pid*
 replay_pid*
 
-### Example user template template
-### Example user template
-
-# IntelliJ project files
-.idea
+### IntelliJ IDEA ###
+.idea/
 *.iml
-out
-gen
-### Clojure template
-pom.xml
-pom.xml.asc
-/lib/
-/classes/
-/target/
-/checkouts/
-.lein-deps-sum
-.lein-repl-history
-.lein-plugins/
-.lein-failures
-.nrepl-port
-.cpcache/
+*.iws
+*.ipr
+out/
+gen/
 
-*.eml
+### Eclipse ###
+.classpath
+.project
+.settings/
 
+### OS ###
+.DS_Store
+Thumbs.db

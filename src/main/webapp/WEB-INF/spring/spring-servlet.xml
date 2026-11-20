@@ -1,17 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <beans xmlns="http://www.springframework.org/schema/beans"
 	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-	xmlns:context="http://www.springframework.org/schema/context"
-	xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd
-		http://www.springframework.org/schema/context http://www.springframework.org/schema/context/spring-context-4.3.xsd">
+	xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd">
 
-<!--	<context:component-scan base-package="com.jcg.spring.mvc.email" />-->
-		
-	 <bean id="mailSender" class="org.springframework.mail.javamail.JavaMailSenderImpl">
+	<!-- TODO: 메일 발송 기능 재연동 시 환경변수 또는 외부 설정 파일로 분리 -->
+	<bean id="mailSender" class="org.springframework.mail.javamail.JavaMailSenderImpl">
         <property name="host" value="smtp.gmail.com" />
         <property name="port" value="587" />
-        <property name="username" value="chdlwls4527@gmail.com" />
-        <property name="password" value="WLStjd*731946250" />
+        <property name="username" value="admin" />
+        <property name="password" value="admin" />
         <property name="javaMailProperties">
             <props>
                 <prop key="mail.smtp.auth">true</prop>
@@ -23,19 +20,12 @@
             </props>
         </property>
     </bean>
-    
-     
-<!--    <bean id="multipartResolver" class="org.springframework.web.multipart.commons.CommonsMultipartResolver">-->
-<!--        <property name="maxUploadSize" value="20971520" />-->
-<!--        <property name="maxInMemorySize" value="1048576" />-->
-<!--    </bean>-->
-   
-  
+
     <bean class="org.springframework.web.servlet.handler.SimpleMappingExceptionResolver">
 		<property name="exceptionMappings">
 			<props>
 				<prop key="java.lang.Exception">error</prop>
 			</props>
 		</property>
-	</bean>	
+	</bean>
 </beans>
