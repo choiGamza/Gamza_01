@@ -12,6 +12,11 @@ target/
 hs_err_pid*
 replay_pid*
 
+### Local Secrets ###
+config-local.properties
+application-local.yml
+application-local.properties
+
 ### IntelliJ IDEA ###
 .idea/
 *.iml
@@ -20,10 +25,15 @@ replay_pid*
 out/
 gen/
 
-### Eclipse ###
+### Eclipse / STS ###
 .classpath
 .project
 .settings/
+.springBeans
+
+### Node / React (Phase 2) ###
+node_modules/
+dist/
 
 ### OS ###
 .DS_Store

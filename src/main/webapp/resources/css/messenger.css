@@ -1,0 +1,112 @@
+/* 메신저(부서 채팅) 전용 스타일 - Modern Clean SaaS 테마 연동 */
+
+.messenger-page .messenger-entry-card {
+    max-width: 480px;
+    margin: 48px auto;
+}
+
+.messenger-page .messenger-chat-card {
+    max-width: 860px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 180px);
+    min-height: 480px;
+}
+
+.messenger-page .messenger-messages {
+    list-style: none;
+    margin: 0;
+    padding: 20px;
+    flex: 1 1 auto;
+    overflow-y: auto;
+    background-color: var(--gamza-surface-subtle, #f8fafc);
+}
+
+.messenger-page .messenger-event-msg {
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--gamza-text-secondary, #4b5563);
+    margin: 12px 0;
+}
+
+.messenger-page .messenger-event-badge {
+    display: inline-block;
+    background-color: #e2e8f0;
+    color: #475569;
+    font-weight: 600;
+    padding: 4px 12px;
+    border-radius: 9999px;
+}
+
+.messenger-page .messenger-chat-msg {
+    display: flex;
+    align-items: flex-start;
+    margin-bottom: 16px;
+}
+
+.messenger-page .messenger-chat-msg.is-mine {
+    flex-direction: row-reverse;
+}
+
+.messenger-page .messenger-avatar {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 0.88rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-right: 10px;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+}
+
+.messenger-page .messenger-chat-msg.is-mine .messenger-avatar {
+    margin-right: 0;
+    margin-left: 10px;
+}
+
+.messenger-page .messenger-msg-body {
+    max-width: 72%;
+}
+
+.messenger-page .messenger-chat-msg.is-mine .messenger-msg-body {
+    text-align: right;
+}
+
+.messenger-page .messenger-sender {
+    display: block;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--gamza-text-secondary, #4b5563);
+    margin-bottom: 5px;
+}
+
+.messenger-page .messenger-bubble {
+    display: inline-block;
+    padding: 10px 14px;
+    border-radius: 14px;
+    border-top-left-radius: 4px;
+    background-color: #ffffff;
+    border: 1px solid var(--gamza-border, #e5e7eb);
+    color: var(--gamza-text, #111827);
+    font-size: 0.9rem;
+    line-height: 1.5;
+    word-break: break-word;
+    white-space: pre-wrap;
+    text-align: left;
+    margin: 0;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.messenger-page .messenger-chat-msg.is-mine .messenger-bubble {
+    background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+    border-color: transparent;
+    color: #ffffff;
+    border-top-left-radius: 14px;
+    border-top-right-radius: 4px;
+    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.22);
+}

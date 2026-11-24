@@ -1,13 +1,16 @@
 package com.spring.vo;
 
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 @Data
 @Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class DepartmentVO {
 
-	private String department;
-	private int totalnum;
-	
+    private String department;
+    private int totalnum;
 }

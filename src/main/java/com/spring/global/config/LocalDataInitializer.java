@@ -1,0 +1,176 @@
+package com.spring.global.config;
+
+import com.spring.domain.entity.*;
+import com.spring.domain.repository.*;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.context.annotation.Profile;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+
+/**
+ * local 프로파일(H2 인메모리 DB) 기동 시 개발/테스트용 초기 데이터를 자동 주입합니다.
+ */
+@Slf4j
+@Component
+@Profile("local")
+@RequiredArgsConstructor
+public class LocalDataInitializer implements ApplicationRunner {
+
+    private final DepartmentRepository departmentRepository;
+    private final MemberRepository memberRepository;
+    private final NoticeRepository noticeRepository;
+    private final HolidayRepository holidayRepository;
+    private final PersonalTaskRepository personalTaskRepository;
+    private final ProjectMemberRepository projectMemberRepository;
+    private final ProjectTaskRepository projectTaskRepository;
+    private final ProjectTaskDetailRepository projectTaskDetailRepository;
+    private final BCryptPasswordEncoder passwordEncoder;
+
+    @Override
+    @Transactional
+    public void run(ApplicationArguments args) {
+        if (memberRepository.count() > 0) {
+            return;
+        }
+
+        departmentRepository.save(Department.builder().department("관리팀").totalnum(1).build());
+        departmentRepository.save(Department.builder().department("개발팀").totalnum(2).build());
+        departmentRepository.save(Department.builder().department("기획팀").totalnum(1).build());
+
+        memberRepository.save(Member.builder()
+                .userId("admin")
+                .userPw(passwordEncoder.encode("admin"))
+                .userName("관리자")
+                .department("관리팀")
+                .position("관리자")
+                .sex("남")
+                .phonenum("010-0000-0001")
+                .address("서울특별시 강남구")
+                .email("admin@gamza.local")
+                .profileimg("true")
+                .deleteFlag(0)
+                .build());
+
+        memberRepository.save(Member.builder()
+                .userId("dev1")
+                .userPw(passwordEncoder.encode("1234"))
+                .userName("김개발")
+                .department("개발팀")
+                .position("팀장")
+                .sex("남")
+                .phonenum("010-1111-2222")
+                .address("서울특별시 서초구")
+                .email("dev1@gamza.local")
+                .profileimg("true")
+                .deleteFlag(0)
+                .build());
+
+        memberRepository.save(Member.builder()
+                .userId("dev2")
+                .userPw(passwordEncoder.encode("1234"))
+                .userName("이코딩")
+                .department("개발팀")
+                .position("사원")
+                .sex("여")
+                .phonenum("010-3333-4444")
+                .address("경기도 성남시")
+                .email("dev2@gamza.local")
+                .profileimg("true")
+                .deleteFlag(0)
+                .build());
+
+        memberRepository.save(Member.builder()
+                .userId("plan1")
+                .userPw(passwordEncoder.encode("1234"))
+                .userName("박기획")
+                .department("기획팀")
+                .position("대리")
+                .sex("여")
+                .phonenum("010-5555-6666")
+                .address("서울특별시 송파구")
+                .email("plan1@gamza.local")
+                .profileimg("true")
+                .deleteFlag(0)
+                .build());
+
+        noticeRepository.save(Notice.builder()
+                .name("admin")
+                .title("[공지] Gamza WorkSpace Spring Boot 3 업그레이드 안내")
+                .content("그룹웨어 백엔드가 Spring Boot 3 + Java 17 + JPA 기반으로 업그레이드되었습니다.\n로컬 개발 모드(H2)에서는 admin/admin 또는 dev1/1234 계정으로 바로 테스트할 수 있습니다.")
+                .important("true")
+                .build());
+
+        noticeRepository.save(Notice.builder()
+                .name("dev1")
+                .title("개발팀 주간 회의록 공유")
+                .content("이번 주 스프린트 목표: JPA 전환 완료 및 React(TypeScript) 프론트엔드 준비.")
+                .important("false")
+                .build());
+
+        String today = LocalDate.now().toString();
+        String nextDay = LocalDate.now().plusDays(1).toString();
+        holidayRepository.save(Holiday.builder()
+                .userId("dev2")
+                .name("이코딩")
+                .department("개발팀")
+                .position("사원")
+                .holidaytype("연차")
+                .startday(today)
+                .endday(nextDay)
+                .content("개인 사정으로 연차 신청합니다.")
+                .result("대기")
+                .build());
+
+        personalTaskRepository.save(PersonalTask.builder()
+                .userId("admin")
+                .task("신규 입사자 계정 및 부서 세팅 점검")
+                .build());
+        personalTaskRepository.save(PersonalTask.builder()
+                .userId("dev1")
+                .task("Spring Boot 3 + JPA 전환 검증")
+                .build());
+
+        projectMemberRepository.save(ProjectMember.builder()
+                .projectNumber(1)
+                .title("그룹웨어 2.0 리뉴얼")
+                .userId("admin")
+                .progress(50)
+                .sucess(1)
+                .totalprogress(2)
+                .important(1)
+                .build());
+        projectMemberRepository.save(ProjectMember.builder()
+                .projectNumber(1)
+                .title("그룹웨어 2.0 리뉴얼")
+                .userId("dev1")
+                .progress(50)
+                .sucess(1)
+                .totalprogress(2)
+                .important(1)
+                .build());
+
+        projectTaskRepository.save(ProjectTask.builder().projectNumber(1).task("백엔드 현대화").build());
+        projectTaskRepository.save(ProjectTask.builder().projectNumber(1).task("프론트엔드 React 전환").build());
+
+        projectTaskDetailRepository.save(ProjectTaskDetail.builder()
+                .projectNumber(1)
+                .task("백엔드 현대화")
+                .taskdetail("Spring Boot 3 + JPA 전환")
+                .progress("complete")
+                .build());
+        projectTaskDetailRepository.save(ProjectTaskDetail.builder()
+                .projectNumber(1)
+                .task("프론트엔드 React 전환")
+                .taskdetail("Vite + React + TypeScript 초기 구성")
+                .progress("process")
+                .build());
+
+        log.info("로컬 H2 초기 샘플 데이터 주입 완료 (테스트 계정: admin/admin, dev1/1234, dev2/1234, plan1/1234)");
+    }
+}
