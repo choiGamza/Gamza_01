@@ -5,6 +5,7 @@ import { Topbar } from './Topbar';
 /**
  * SPA 고정 레이아웃
  * - 사이드바와 상단바는 마운트된 채로 유지되고, 우측 본문(<Outlet />)만 즉시 교체됩니다.
+ * - 와이드 모니터에서도 양옆이 과하게 비지 않도록 max-w-[1720px] + 균형 잡힌 좌우 패딩 적용
  */
 export function AppLayout() {
   return (
@@ -12,7 +13,7 @@ export function AppLayout() {
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar />
-        <main className="mx-auto w-full max-w-[1400px] flex-1 px-7 py-7">
+        <main className="mx-auto w-full max-w-[1720px] flex-1 px-5 py-6 sm:px-8 lg:px-10">
           <Outlet />
         </main>
         <footer className="border-t border-slate-200/70 py-4 text-center text-xs text-slate-400">

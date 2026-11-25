@@ -5,6 +5,8 @@ import com.spring.domain.repository.*;
 import com.spring.global.error.BusinessException;
 import com.spring.global.error.ErrorCode;
 import com.spring.task.dto.ProjectDetailProgressRequest;
+import com.spring.task.dto.TaskContentRequest;
+import com.spring.task.dto.TaskUpdateRequest;
 import com.spring.vo.ProjectTaskDetailVO;
 import com.spring.vo.ProjectVO;
 import com.spring.vo.TaskVO;
@@ -25,7 +27,7 @@ public class TaskService {
     private final ProjectTaskDetailRepository projectTaskDetailRepository;
     private final ProjectFileRepository projectFileRepository;
 
-    /* ==================== 개인 업무 ==================== */
+    /* ==================== 개인 업무 (스티커 메모) ==================== */
 
     @Transactional(readOnly = true)
     public List<TaskVO> getMyTasks(UserVO sessionUser) {
@@ -35,27 +37,52 @@ public class TaskService {
     }
 
     @Transactional
-    public TaskVO createTask(String taskContent, UserVO sessionUser) {
+    public TaskVO createTask(TaskContentRequest req, UserVO sessionUser) {
         requireLogin(sessionUser);
-        if (isBlank(taskContent)) {
+        if (req == null || isBlank(req.task())) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "업무 내용을 입력해 주세요.");
         }
         PersonalTask saved = personalTaskRepository.save(PersonalTask.builder()
                 .userId(sessionUser.getUserId())
-                .task(taskContent.trim())
+                .task(req.task().trim())
+                .color(PersonalTask.normalizeColor(req.color()))
+                .posX(req.posX() != null ? req.posX() : PersonalTask.DEFAULT_POS_X)
+                .posY(req.posY() != null ? req.posY() : PersonalTask.DEFAULT_POS_Y)
+                .width(req.width() != null ? req.width() : PersonalTask.DEFAULT_WIDTH)
+                .height(req.height() != null ? req.height() : PersonalTask.DEFAULT_HEIGHT)
+                .zIndex(req.zIndex() != null ? req.zIndex() : PersonalTask.DEFAULT_Z_INDEX)
                 .build());
         return saved.toVO();
     }
 
     @Transactional
-    public void updateTask(int bid, String taskContent, UserVO sessionUser) {
+    public TaskVO updateTask(int bid, TaskUpdateRequest req, UserVO sessionUser) {
         requireLogin(sessionUser);
-        if (isBlank(taskContent)) {
+        if (req == null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "수정할 정보가 없습니다.");
+        }
+        boolean hasLayoutChange = req.color() != null || req.posX() != null || req.posY() != null
+                || req.width() != null || req.height() != null || req.zIndex() != null;
+        if (req.task() == null && !hasLayoutChange) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "수정할 업무 내용 또는 스티커 속성을 입력해 주세요.");
+        }
+        if (req.task() != null && req.task().isBlank()) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "수정할 업무 내용을 입력해 주세요.");
         }
+
         PersonalTask task = personalTaskRepository.findByBidAndUserId(bid, sessionUser.getUserId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "수정할 업무가 없거나 권한이 없습니다."));
-        task.updateTask(taskContent.trim());
+
+        task.updateSticky(
+                req.task() != null ? req.task().trim() : null,
+                req.color(),
+                req.posX(),
+                req.posY(),
+                req.width(),
+                req.height(),
+                req.zIndex()
+        );
+        return task.toVO();
     }
 
     @Transactional

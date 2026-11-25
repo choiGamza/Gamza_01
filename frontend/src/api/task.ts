@@ -1,33 +1,70 @@
 import { apiClient } from './client';
 import type {
+  PersonalTaskCreatePayload,
   PersonalTaskItem,
+  PersonalTaskUpdatePayload,
   ProjectCreatePayload,
   ProjectDetailResponse,
   ProjectSummary,
+  StickyColor,
 } from '@/types/task';
 
-/* ==================== 개인 업무일지 ==================== */
+const VALID_COLORS = new Set<StickyColor>(['yellow', 'green', 'blue', 'pink', 'purple', 'white']);
 
-/** 내 개인 업무 목록 조회 */
+function normalizeTaskItem(raw: Partial<PersonalTaskItem>, idx = 0): PersonalTaskItem {
+  const color = VALID_COLORS.has(raw.color as StickyColor)
+    ? (raw.color as StickyColor)
+    : 'yellow';
+  return {
+    bid: raw.bid ?? 0,
+    id: raw.id ?? '',
+    task: raw.task ?? '',
+    rdate: raw.rdate ?? '',
+    color,
+    posX: typeof raw.posX === 'number' ? raw.posX : 28 + (idx % 3) * 304,
+    posY: typeof raw.posY === 'number' ? raw.posY : 28 + Math.floor(idx / 3) * 252,
+    width: typeof raw.width === 'number' ? raw.width : 280,
+    height: typeof raw.height === 'number' ? raw.height : 220,
+    zIndex: typeof raw.zIndex === 'number' ? raw.zIndex : idx + 1,
+  };
+}
+
+/* ==================== 개인 업무일지 (스티커 메모) ==================== */
+
+/** 내 개인 업무(스티커 메모) 목록 조회 */
 export async function fetchPersonalTasks(): Promise<PersonalTaskItem[]> {
-  const res = await apiClient.get<{ data?: PersonalTaskItem[] }>('/api/tasks/me');
-  return Array.isArray(res.data?.data) ? res.data.data : [];
+  const res = await apiClient.get<{ data?: Partial<PersonalTaskItem>[] }>('/api/tasks/me');
+  const list = Array.isArray(res.data?.data) ? res.data.data : [];
+  return list.map((item, idx) => normalizeTaskItem(item, idx));
 }
 
-/** 개인 업무 등록 */
-export async function createPersonalTask(task: string): Promise<PersonalTaskItem> {
-  const res = await apiClient.post<{ Success?: string; data: PersonalTaskItem }>('/api/tasks', {
-    task: task.trim(),
-  });
-  return res.data.data;
+/** 개인 업무(스티커 메모) 등록 */
+export async function createPersonalTask(
+  payload: PersonalTaskCreatePayload,
+): Promise<PersonalTaskItem> {
+  const res = await apiClient.post<{ Success?: string; data: Partial<PersonalTaskItem> }>(
+    '/api/tasks',
+    {
+      ...payload,
+      task: payload.task.trim(),
+    },
+  );
+  return normalizeTaskItem(res.data.data);
 }
 
-/** 개인 업무 수정 */
-export async function updatePersonalTask(bid: number, task: string): Promise<void> {
-  await apiClient.put(`/api/tasks/${bid}`, { task: task.trim() });
+/** 개인 업무(스티커 메모) 내용 · 위치 · 크기 · 색상 수정 */
+export async function updatePersonalTask(
+  bid: number,
+  payload: PersonalTaskUpdatePayload,
+): Promise<PersonalTaskItem> {
+  const res = await apiClient.put<{ Success?: string; data?: Partial<PersonalTaskItem> }>(
+    `/api/tasks/${bid}`,
+    payload,
+  );
+  return normalizeTaskItem(res.data?.data ?? { bid, ...payload });
 }
 
-/** 개인 업무 삭제 */
+/** 개인 업무(스티커 메모) 삭제 */
 export async function deletePersonalTask(bid: number): Promise<void> {
   await apiClient.delete(`/api/tasks/${bid}`);
 }

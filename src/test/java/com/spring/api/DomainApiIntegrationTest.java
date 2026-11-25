@@ -236,25 +236,49 @@ class DomainApiIntegrationTest {
     }
 
     @Test
-    @DisplayName("업무관리: 개인 업무 CRUD 및 팀 프로젝트 생성 -> 분류/세부업무 추가 -> 진행률 50% 자동계산 -> 삭제")
+    @DisplayName("업무관리: 개인 스티커 메모 CRUD/레이아웃 부분수정 및 팀 프로젝트 진행률 50% 자동계산 -> 삭제")
     void personalTaskAndTeamProjectFlow() throws Exception {
-        // 개인 업무 등록 -> 수정 -> 삭제
+        // 개인 업무(스티커 메모) 등록 -> 내용 수정 -> 위치/크기/색상 부분 수정 -> 삭제
         MvcResult taskCreateRes = mockMvc.perform(post("/api/tasks")
                         .with(user(devPrincipal()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"task\":\"API 테스트 작성\"}"))
+                        .content("{\"task\":\"API 테스트 작성\",\"color\":\"blue\",\"posX\":120,\"posY\":80,\"width\":300,\"height\":240,\"zIndex\":5}"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.color").value("blue"))
+                .andExpect(jsonPath("$.data.posX").value(120))
+                .andExpect(jsonPath("$.data.posY").value(80))
+                .andExpect(jsonPath("$.data.width").value(300))
+                .andExpect(jsonPath("$.data.height").value(240))
+                .andExpect(jsonPath("$.data.zIndex").value(5))
                 .andReturn();
 
         int taskBid = objectMapper.readTree(taskCreateRes.getResponse().getContentAsString())
                 .path("data").path("bid").asInt();
         assertTrue(taskBid > 0);
 
+        // 텍스트만 부분 수정 시 기존 스티커 좌표/색상 유지
         mockMvc.perform(put("/api/tasks/{bid}", taskBid)
                         .with(user(devPrincipal()))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"task\":\"API 통합 테스트 완료\"}"))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.task").value("API 통합 테스트 완료"))
+                .andExpect(jsonPath("$.data.color").value("blue"))
+                .andExpect(jsonPath("$.data.posX").value(120));
+
+        // 레이아웃(위치/크기/색상/zIndex)만 부분 수정 시 기존 텍스트 유지
+        mockMvc.perform(put("/api/tasks/{bid}", taskBid)
+                        .with(user(devPrincipal()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"color\":\"green\",\"posX\":340,\"posY\":150,\"width\":360,\"height\":280,\"zIndex\":9}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.task").value("API 통합 테스트 완료"))
+                .andExpect(jsonPath("$.data.color").value("green"))
+                .andExpect(jsonPath("$.data.posX").value(340))
+                .andExpect(jsonPath("$.data.posY").value(150))
+                .andExpect(jsonPath("$.data.width").value(360))
+                .andExpect(jsonPath("$.data.height").value(280))
+                .andExpect(jsonPath("$.data.zIndex").value(9));
 
         mockMvc.perform(delete("/api/tasks/{bid}", taskBid).with(user(devPrincipal())))
                 .andExpect(status().isOk());

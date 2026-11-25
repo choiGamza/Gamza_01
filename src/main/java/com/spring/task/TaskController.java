@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.HashMap;
 import java.util.Map;
 
-@Tag(name = "Task", description = "개인 업무일지 및 팀 프로젝트 일정 관리 API")
+@Tag(name = "Task", description = "개인 업무일지(스티커 메모) 및 팀 프로젝트 일정 관리 API")
 @RestController
 @RequestMapping("/api")
 @RequiredArgsConstructor
@@ -23,38 +23,41 @@ public class TaskController {
 
     private final TaskService taskService;
 
-    /* ==================== 개인 업무 ==================== */
+    /* ==================== 개인 업무 (스티커 메모) ==================== */
 
-    @Operation(summary = "내 개인 업무 목록 조회")
+    @Operation(summary = "내 개인 업무(스티커 메모) 목록 조회")
     @GetMapping("/tasks/me")
     public Map<String, Object> myTasks(@AuthenticationPrincipal SessionUserPrincipal principal,
                                        HttpSession session) {
         return Map.of("data", taskService.getMyTasks(SecuritySessionHelper.resolveUser(principal, session)));
     }
 
-    @Operation(summary = "개인 업무 등록")
+    @Operation(summary = "개인 업무(스티커 메모) 등록")
     @PostMapping("/tasks")
     public Map<String, Object> createTask(@Valid @RequestBody TaskContentRequest req,
                                           @AuthenticationPrincipal SessionUserPrincipal principal,
                                           HttpSession session) {
-        TaskVO created = taskService.createTask(req.task(), SecuritySessionHelper.resolveUser(principal, session));
+        TaskVO created = taskService.createTask(req, SecuritySessionHelper.resolveUser(principal, session));
         Map<String, Object> result = new HashMap<>();
         result.put("Success", "true");
         result.put("data", created);
         return result;
     }
 
-    @Operation(summary = "개인 업무 수정")
+    @Operation(summary = "개인 업무(스티커 메모) 내용 · 위치 · 크기 · 색상 수정")
     @PutMapping("/tasks/{bid}")
     public Map<String, Object> updateTask(@PathVariable("bid") int bid,
-                                          @Valid @RequestBody TaskContentRequest req,
+                                          @Valid @RequestBody TaskUpdateRequest req,
                                           @AuthenticationPrincipal SessionUserPrincipal principal,
                                           HttpSession session) {
-        taskService.updateTask(bid, req.task(), SecuritySessionHelper.resolveUser(principal, session));
-        return Map.of("Success", "true");
+        TaskVO updated = taskService.updateTask(bid, req, SecuritySessionHelper.resolveUser(principal, session));
+        Map<String, Object> result = new HashMap<>();
+        result.put("Success", "true");
+        result.put("data", updated);
+        return result;
     }
 
-    @Operation(summary = "개인 업무 삭제")
+    @Operation(summary = "개인 업무(스티커 메모) 삭제")
     @DeleteMapping("/tasks/{bid}")
     public Map<String, Object> deleteTask(@PathVariable("bid") int bid,
                                           @AuthenticationPrincipal SessionUserPrincipal principal,
