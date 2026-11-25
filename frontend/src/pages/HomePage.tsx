@@ -169,7 +169,7 @@ export function HomePage() {
               <div className="py-10 text-center text-sm text-slate-400">등록된 업무일지가 없습니다.</div>
             ) : (
               tasks.map((item, idx) => (
-                <div key={item.seq ?? idx} className="flex items-center justify-between gap-3 py-3 text-sm">
+                <div key={item.bid ?? idx} className="flex items-center justify-between gap-3 py-3 text-sm">
                   <span className="truncate font-medium text-slate-800">{item.task}</span>
                   <span className="shrink-0 text-xs text-slate-400">{item.rdate}</span>
                 </div>

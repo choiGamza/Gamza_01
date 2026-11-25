@@ -30,7 +30,7 @@ React: 사이드바·상단바는 그대로 두고, 우측 본문(<Outlet />)만
 | 페이지 이동 시 | HTML 전체 새로고침 (사이드바 깜빡임 발생) | 필요한 본문 컴포넌트만 0ms 교체 |
 | 서버의 역할 | HTML 생성 + API 응답 | 순수 JSON API 응답 (`/api/**`) |
 | 개발 중 수정 반영 | Java 재시작(약 20초) 또는 브라우저 새로고침 | 저장 즉시 0.1초 자동 반영 (Vite HMR) |
-| 최종 운영 배포 | WAR 단일 배포 | `npm run build` 결과물(`dist/`)을 Spring Boot에 올려 **단일 포트(8080)**로 서비스 가능 |
+| 최종 운영 배포 | WAR 단일 배포 | `npm run build:spring` 결과물(`static/app/`)을 Spring Boot에 올려 **단일 포트(8080/app)**로 서비스 |
 
 ---
 
@@ -40,8 +40,8 @@ React: 사이드바·상단바는 그대로 두고, 우측 본문(<Outlet />)만
 |---|---|---|
 | **`.ts`** (TypeScript) | `UserVO.java` + 순수 로직 `.js` | **HTML 태그가 없는 순수 코드/타입 파일**<br>예: `frontend/src/types/auth.ts`, `frontend/src/api/auth.ts` |
 | **`.tsx`** (TypeScript + JSX) | **`.jsp` + 화면 전용 `*Controller.js`** | **화면 태그(JSX)와 이벤트 로직을 하나로 합친 컴포넌트**<br>예: `frontend/src/pages/HomePage.tsx`, `Sidebar.tsx` |
-| `frontend/vite.config.ts` | Tomcat `server.xml` / `web.xml` | 개발 서버 포트(`5173`) 및 백엔드(`8080`) 프록시 설정 |
-| `frontend/package.json` | `pom.xml` | 라이브러리 의존성 관리 + 실행 스크립트(`dev`, `build`) |
+| `frontend/vite.config.ts` | Tomcat `server.xml` / `web.xml` | 개발 서버 포트(`5173`), 프록시(`8080`), 청크 분리(`manualChunks`) 설정 |
+| `frontend/package.json` | `pom.xml` | 라이브러리 의존성 관리 + 실행 스크립트(`dev`, `build`, `build:spring`) |
 | `frontend/src/index.css` | `resources/css/common.css` | Tailwind CSS 및 전역 디자인 토큰 |
 
 > 💡 **쉽게 구분하기**: 파일 안에 `<div>`, `<button>` 같은 태그가 들어가면 **`.tsx`**, 순수 함수/타입 정의만 있으면 **`.ts`**입니다.
@@ -233,20 +233,26 @@ const { user, isAdmin, logout } = useAuth();
 
 ---
 
-## 5. 개발 시 실행 방법 요약
+## 5. 실행 방법 요약
 
+### A. 개발 모드 (실시간 수정 반영 · HMR)
 1. **백엔드 실행 (포트 `8080`)**: IntelliJ에서 `GamzaApplication` 실행 (로컬 H2 DB 자동 초기화)
 2. **프론트엔드 실행 (포트 `5173`)**: IntelliJ에서 `frontend/package.json`의 `"dev": "vite"` 실행 (또는 `frontend` 폴더에서 `npm.cmd run dev`)
 3. **접속**: `http://localhost:5173` (`admin` / `admin` 또는 `dev1` / `1234`)
-4. **기존 JSP 화면 비교**: `http://localhost:8080` 에서 기존 화면도 언제든 그대로 확인 가능
+
+### B. 단일 포트 통합 배포 모드 (Vite 없이 8080 포트 단독 실행!)
+1. `frontend` 폴더에서 `npm.cmd run build:spring` 실행 → `src/main/resources/static/app/`에 최적화된 React 번들 생성
+2. Spring Boot(`GamzaApplication`)만 실행
+3. **React 앱 접속**: `http://localhost:8080/app`
+4. **기존 JSP 화면 비교**: `http://localhost:8080/` 에서 기존 화면도 그대로 확인 가능
 
 ---
 
-## 6. 점진적 전환 로드맵
+## 6. 점진적 전환 로드맵 (전체 완료 🎉)
 
 - [x] **7-1**: React + TypeScript + Vite + Tailwind CSS 초기 세팅, 로그인, SPA 레이아웃/사이드바, 홈 대시보드
 - [x] **7-2**: 회사 조직도(심슨 아바타) + 부서별 구성원 + 관리자 부서/회원 관리
 - [x] **7-3**: 공지사항 / 게시판 (목록, 검색, 페이지네이션, 글쓰기/수정/삭제, 댓글)
-- [ ] **7-4**: 휴가 관리 (사용자 신청/조회 + 관리자 승인/반려)
-- [ ] **7-5**: 개인 업무일지 + 팀 프로젝트(진행률/상세 체크) + 실시간 부서 메신저(WebSocket)
-- [ ] **7-6**: 최종 통합 빌드 및 정리
+- [x] **7-4**: 휴가 관리 (사용자 신청/조회 + 관리자 승인/반려)
+- [x] **7-5**: 개인 업무일지 + 팀 프로젝트(진행률/상세 체크) + 실시간 부서 메신저(WebSocket)
+- [x] **7-6**: 코드 스플리팅 최적화, 미사용 파일 정리, Spring Boot 단일 포트(`/app`) 통합 빌드 및 전체 테스트 검증

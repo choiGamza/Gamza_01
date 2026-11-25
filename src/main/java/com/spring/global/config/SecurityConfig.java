@@ -51,6 +51,8 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.FORWARD, DispatcherType.ERROR).permitAll()
                         .requestMatchers(
                                 "/",
+                                "/app",
+                                "/app/**",
                                 "/fail",
                                 "/login/**",
                                 "/logout",

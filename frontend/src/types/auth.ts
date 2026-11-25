@@ -31,7 +31,7 @@ export interface NoticeSummary {
 
 /** 홈 대시보드용 개인 업무일지 타입 */
 export interface PersonalTask {
-  seq?: number;
+  bid?: number;
   id?: string;
   task: string;
   rdate?: string;

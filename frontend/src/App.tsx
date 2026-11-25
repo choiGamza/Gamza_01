@@ -1,13 +1,41 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { useAuth } from '@/context/AuthContext';
-import { AdminDepartmentPage } from '@/pages/AdminDepartmentPage';
-import { AdminMemberPage } from '@/pages/AdminMemberPage';
-import { ComingSoonPage } from '@/pages/ComingSoonPage';
-import { HomePage } from '@/pages/HomePage';
 import { LoginPage } from '@/pages/LoginPage';
-import { NoticePage } from '@/pages/NoticePage';
-import { OrganizationPage } from '@/pages/OrganizationPage';
+
+// 페이지별 Lazy Loading(코드 스플리팅)으로 초기 번들 크기를 대폭 줄입니다.
+const HomePage = lazy(() => import('@/pages/HomePage').then((m) => ({ default: m.HomePage })));
+const OrganizationPage = lazy(() =>
+  import('@/pages/OrganizationPage').then((m) => ({ default: m.OrganizationPage })),
+);
+const AdminDepartmentPage = lazy(() =>
+  import('@/pages/AdminDepartmentPage').then((m) => ({ default: m.AdminDepartmentPage })),
+);
+const AdminMemberPage = lazy(() =>
+  import('@/pages/AdminMemberPage').then((m) => ({ default: m.AdminMemberPage })),
+);
+const NoticePage = lazy(() =>
+  import('@/pages/NoticePage').then((m) => ({ default: m.NoticePage })),
+);
+const HolidayApplyPage = lazy(() =>
+  import('@/pages/HolidayApplyPage').then((m) => ({ default: m.HolidayApplyPage })),
+);
+const HolidayCheckPage = lazy(() =>
+  import('@/pages/HolidayCheckPage').then((m) => ({ default: m.HolidayCheckPage })),
+);
+const AdminHolidayPage = lazy(() =>
+  import('@/pages/AdminHolidayPage').then((m) => ({ default: m.AdminHolidayPage })),
+);
+const TeamSchedulePage = lazy(() =>
+  import('@/pages/TeamSchedulePage').then((m) => ({ default: m.TeamSchedulePage })),
+);
+const PersonalTaskPage = lazy(() =>
+  import('@/pages/PersonalTaskPage').then((m) => ({ default: m.PersonalTaskPage })),
+);
+const MessengerPage = lazy(() =>
+  import('@/pages/MessengerPage').then((m) => ({ default: m.MessengerPage })),
+);
 
 function FullScreenLoader() {
   return (
@@ -15,6 +43,17 @@ function FullScreenLoader() {
       <div className="flex flex-col items-center gap-3">
         <div className="h-9 w-9 animate-spin rounded-full border-3 border-indigo-200 border-t-indigo-600" />
         <span className="text-sm font-medium text-slate-500">워크스페이스 불러오는 중...</span>
+      </div>
+    </div>
+  );
+}
+
+function PageLoader() {
+  return (
+    <div className="flex min-h-[320px] items-center justify-center">
+      <div className="flex flex-col items-center gap-2.5">
+        <div className="h-7 w-7 animate-spin rounded-full border-3 border-indigo-200 border-t-indigo-600" />
+        <span className="text-xs font-medium text-slate-400">화면을 불러오는 중...</span>
       </div>
     </div>
   );
@@ -43,75 +82,68 @@ function PublicOnlyRoute({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   return (
-    <Routes>
-      <Route
-        path="/login"
-        element={
-          <PublicOnlyRoute>
-            <LoginPage />
-          </PublicOnlyRoute>
-        }
-      />
-
-      <Route
-        element={
-          <ProtectedRoute>
-            <AppLayout />
-          </ProtectedRoute>
-        }
-      >
-        <Route path="/home" element={<HomePage />} />
-
-        {/* 7-2: 회사 조직도 + 관리자 부서/회원 관리 */}
-        <Route path="/userOrganization" element={<OrganizationPage />} />
+    <Suspense fallback={<PageLoader />}>
+      <Routes>
         <Route
-          path="/adminOrganization"
+          path="/login"
           element={
-            <AdminRoute>
-              <AdminDepartmentPage />
-            </AdminRoute>
-          }
-        />
-        <Route
-          path="/adminRegister"
-          element={
-            <AdminRoute>
-              <AdminMemberPage />
-            </AdminRoute>
+            <PublicOnlyRoute>
+              <LoginPage />
+            </PublicOnlyRoute>
           }
         />
 
-        {/* 7-3: 공지사항 / 게시판 */}
-        <Route path="/notice" element={<NoticePage />} />
+        <Route
+          element={
+            <ProtectedRoute>
+              <AppLayout />
+            </ProtectedRoute>
+          }
+        >
+          <Route path="/home" element={<HomePage />} />
 
-        {/* 다음 단계(7-4 ~ 7-5)에서 순차적으로 실제 React 페이지로 교체 */}
-        <Route
-          path="/userHolidayApply"
-          element={<ComingSoonPage title="휴가 신청" jspPath="/userHolidayApply" stageLabel="7-4" />}
-        />
-        <Route
-          path="/userHolidayCheck"
-          element={<ComingSoonPage title="휴가 조회" jspPath="/userHolidayCheck" stageLabel="7-4" />}
-        />
-        <Route
-          path="/adminHoliday"
-          element={<ComingSoonPage title="휴가 관리 (관리자)" jspPath="/adminHoliday" stageLabel="7-4" />}
-        />
-        <Route
-          path="/userTeamSchedule"
-          element={<ComingSoonPage title="팀 일정 / 프로젝트" jspPath="/userTeamSchedule" stageLabel="7-5" />}
-        />
-        <Route
-          path="/userTask"
-          element={<ComingSoonPage title="나의 업무일지" jspPath="/userTask" stageLabel="7-5" />}
-        />
-        <Route
-          path="/chatting"
-          element={<ComingSoonPage title="부서 실시간 메신저" jspPath="/chatting" stageLabel="7-5" />}
-        />
-      </Route>
+          {/* 7-2: 회사 조직도 + 관리자 부서/회원 관리 */}
+          <Route path="/userOrganization" element={<OrganizationPage />} />
+          <Route
+            path="/adminOrganization"
+            element={
+              <AdminRoute>
+                <AdminDepartmentPage />
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="/adminRegister"
+            element={
+              <AdminRoute>
+                <AdminMemberPage />
+              </AdminRoute>
+            }
+          />
 
-      <Route path="*" element={<Navigate to="/home" replace />} />
-    </Routes>
+          {/* 7-3: 공지사항 / 게시판 */}
+          <Route path="/notice" element={<NoticePage />} />
+
+          {/* 7-4: 휴가 관리 (신청 / 조회 / 관리자 결재) */}
+          <Route path="/userHolidayApply" element={<HolidayApplyPage />} />
+          <Route path="/userHolidayCheck" element={<HolidayCheckPage />} />
+          <Route
+            path="/adminHoliday"
+            element={
+              <AdminRoute>
+                <AdminHolidayPage />
+              </AdminRoute>
+            }
+          />
+
+          {/* 7-5: 팀 일정/프로젝트 + 나의 업무일지 + 부서 실시간 메신저 */}
+          <Route path="/userTeamSchedule" element={<TeamSchedulePage />} />
+          <Route path="/userTask" element={<PersonalTaskPage />} />
+          <Route path="/chatting" element={<MessengerPage />} />
+        </Route>
+
+        <Route path="*" element={<Navigate to="/home" replace />} />
+      </Routes>
+    </Suspense>
   );
 }
