@@ -170,4 +170,25 @@ class ApplicationContextSmokeTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("ERR-400-VALID"));
     }
+
+    @Test
+    void rootReactSpaRoutingAndStaticProfileAssetsWorkInJarMode() throws Exception {
+        // 루트 및 로그인 경로는 React index.html로 포워딩
+        mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andExpect(forwardedUrl("/index.html"));
+
+        mockMvc.perform(get("/login"))
+                .andExpect(status().isOk())
+                .andExpect(forwardedUrl("/index.html"));
+
+        // 기존 /app 북마크 경로는 루트로 리다이렉트
+        mockMvc.perform(get("/app"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/"));
+
+        // classpath:/public/resources/profileimg/ 이관된 프로필 이미지 정상 서빙
+        mockMvc.perform(get("/resources/profileimg/admin.jpg"))
+                .andExpect(status().isOk());
+    }
 }

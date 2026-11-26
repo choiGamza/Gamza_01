@@ -41,7 +41,7 @@ const MENU_ITEMS: MenuItem[] = [
     icon: <ClipboardList className="h-[18px] w-[18px]" />,
     children: [
       { id: 'team-schedule', label: '팀 일정', to: '/userTeamSchedule' },
-      { id: 'my-task', label: '업무일지', to: '/userTask' },
+      { id: 'my-task', label: '나의 업무일지', to: '/userTask' },
     ],
   },
   {
@@ -201,24 +201,12 @@ export function Sidebar() {
           <div className="text-[16px] font-extrabold tracking-tight text-slate-900">
             감자 코딩국
           </div>
-          <div className="text-[11px] font-medium text-indigo-500">React Workspace</div>
+          <div className="text-[11px] font-medium text-indigo-500">Groupware Workspace</div>
         </div>
       </Link>
 
       {/* 네비게이션 */}
       <nav className="flex-1 overflow-y-auto pr-0.5">{renderItems(MENU_ITEMS)}</nav>
-
-      {/* 하단 기존 JSP 전환 링크 (점진 전환 기간용) */}
-      <div className="mt-3 border-t border-slate-100 pt-3">
-        <a
-          href="http://localhost:8080/home"
-          target="_blank"
-          rel="noreferrer"
-          className="flex items-center justify-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600 transition-colors hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600"
-        >
-          기존 JSP 화면 열기 ↗
-        </a>
-      </div>
     </aside>
   );
 }

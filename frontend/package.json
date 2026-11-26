@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "build:spring": "tsc -b && vite build --base=/app/ --outDir=../src/main/resources/static/app --emptyOutDir",
+    "build:spring": "tsc -b && vite build --base=/ --outDir=../src/main/resources/static --emptyOutDir",
     "preview": "vite preview"
   },
   "dependencies": {

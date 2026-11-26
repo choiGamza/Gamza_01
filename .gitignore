@@ -31,10 +31,10 @@ gen/
 .settings/
 .springBeans
 
-### Node / React (Phase 2) ###
+### Node / React ###
 node_modules/
 dist/
-src/main/resources/static/app/
+src/main/resources/static/
 
 ### OS ###
 .DS_Store

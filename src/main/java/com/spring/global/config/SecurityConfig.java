@@ -51,11 +51,12 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.FORWARD, DispatcherType.ERROR).permitAll()
                         .requestMatchers(
                                 "/",
+                                "/index.html",
+                                "/assets/**",
                                 "/app",
                                 "/app/**",
-                                "/fail",
+                                "/login",
                                 "/login/**",
-                                "/logout",
                                 "/resources/**",
                                 "/error",
                                 "/favicon.ico",

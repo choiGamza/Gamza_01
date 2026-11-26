@@ -6,11 +6,6 @@ spring:
   config:
     import: optional:classpath:application-local.yml
 
-  mvc:
-    view:
-      prefix: /WEB-INF/views/
-      suffix: .jsp
-
   servlet:
     multipart:
       max-file-size: 100MB
