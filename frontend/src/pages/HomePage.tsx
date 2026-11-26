@@ -119,7 +119,7 @@ export function HomePage() {
           <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
             <div className="flex items-center gap-2 font-bold text-slate-900">
               <ClipboardList className="h-[18px] w-[18px] text-indigo-600" />
-              <span>나의 업무일지</span>
+              <span>업무일지</span>
               {!loading && tasks.length > 0 && (
                 <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">
                   {tasks.length}

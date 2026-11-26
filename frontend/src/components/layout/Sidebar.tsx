@@ -5,7 +5,7 @@ import {
   CalendarCheck,
   ChevronDown,
   ClipboardList,
-  MessageSquare,
+  Home,
   Newspaper,
   Settings,
   Sparkles,
@@ -23,6 +23,42 @@ interface MenuItem {
 }
 
 const MENU_ITEMS: MenuItem[] = [
+  {
+    id: 'home',
+    label: '홈',
+    icon: <Home className="h-[18px] w-[18px]" />,
+    to: '/home',
+  },
+  {
+    id: 'user-org',
+    label: '회사 조직도',
+    icon: <Building2 className="h-[18px] w-[18px]" />,
+    to: '/userOrganization',
+  },
+  {
+    id: 'task',
+    label: '업무 관리',
+    icon: <ClipboardList className="h-[18px] w-[18px]" />,
+    children: [
+      { id: 'team-schedule', label: '팀 일정', to: '/userTeamSchedule' },
+      { id: 'my-task', label: '업무일지', to: '/userTask' },
+    ],
+  },
+  {
+    id: 'holiday',
+    label: '휴가 관리',
+    icon: <CalendarCheck className="h-[18px] w-[18px]" />,
+    children: [
+      { id: 'holiday-apply', label: '휴가 신청', to: '/userHolidayApply' },
+      { id: 'holiday-check', label: '휴가 조회', to: '/userHolidayCheck' },
+    ],
+  },
+  {
+    id: 'community',
+    label: '커뮤니티',
+    icon: <Newspaper className="h-[18px] w-[18px]" />,
+    children: [{ id: 'notice', label: '공지사항 / 게시판', to: '/notice' }],
+  },
   {
     id: 'admin',
     label: '관리자 메뉴',
@@ -44,42 +80,6 @@ const MENU_ITEMS: MenuItem[] = [
         to: '/adminHoliday',
       },
     ],
-  },
-  {
-    id: 'user-org',
-    label: '회사 조직도',
-    icon: <Building2 className="h-[18px] w-[18px]" />,
-    to: '/userOrganization',
-  },
-  {
-    id: 'task',
-    label: '업무 관리',
-    icon: <ClipboardList className="h-[18px] w-[18px]" />,
-    children: [
-      { id: 'team-schedule', label: '팀 일정', to: '/userTeamSchedule' },
-      { id: 'my-task', label: '나의 업무일지', to: '/userTask' },
-    ],
-  },
-  {
-    id: 'holiday',
-    label: '휴가 관리',
-    icon: <CalendarCheck className="h-[18px] w-[18px]" />,
-    children: [
-      { id: 'holiday-apply', label: '휴가 신청', to: '/userHolidayApply' },
-      { id: 'holiday-check', label: '휴가 조회', to: '/userHolidayCheck' },
-    ],
-  },
-  {
-    id: 'community',
-    label: '커뮤니티',
-    icon: <Newspaper className="h-[18px] w-[18px]" />,
-    children: [{ id: 'notice', label: '공지사항 / 게시판', to: '/notice' }],
-  },
-  {
-    id: 'messenger',
-    label: '메신저',
-    icon: <MessageSquare className="h-[18px] w-[18px]" />,
-    to: '/chatting',
   },
 ];
 

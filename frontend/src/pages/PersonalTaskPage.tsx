@@ -243,7 +243,7 @@ export function PersonalTaskPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
-            나의 업무일지 <span className="text-base font-semibold text-indigo-500">스티커 보드</span>
+            업무일지 <span className="text-base font-semibold text-indigo-500">스티커 보드</span>
           </h1>
           <p className="mt-1 text-sm text-slate-500">
             Windows 스티커 메모처럼 자유롭게 드래그·크기 조절하며 작성하세요. 모든 위치·색상·내용은 DB에 자동 저장됩니다.
