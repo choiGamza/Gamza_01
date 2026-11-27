@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.List;
 
 /**
  * local 프로파일(H2 인메모리 DB) 기동 시 개발/테스트용 초기 데이터를 자동 주입합니다.
@@ -30,6 +31,9 @@ public class LocalDataInitializer implements ApplicationRunner {
     private final ProjectMemberRepository projectMemberRepository;
     private final ProjectTaskRepository projectTaskRepository;
     private final ProjectTaskDetailRepository projectTaskDetailRepository;
+    private final ChatRoomRepository chatRoomRepository;
+    private final ChatRoomMemberRepository chatRoomMemberRepository;
+    private final ChatMessageRepository chatMessageRepository;
     private final BCryptPasswordEncoder passwordEncoder;
 
     @Override
@@ -214,6 +218,79 @@ public class LocalDataInitializer implements ApplicationRunner {
                 .progress("process")
                 .build());
 
+        seedInitialChatRooms();
+
         log.info("로컬 H2 초기 샘플 데이터 주입 완료 (테스트 계정: admin/admin, dev1/1234, dev2/1234, plan1/1234)");
+    }
+
+    private void seedInitialChatRooms() {
+        ChatRoom publicRoom = chatRoomRepository.save(ChatRoom.builder()
+                .name("전사 라운지")
+                .roomType("PUBLIC")
+                .roomKey("PUBLIC:ALL")
+                .creatorId("admin")
+                .build());
+        for (String uid : List.of("admin", "dev1", "dev2", "plan1")) {
+            chatRoomMemberRepository.save(ChatRoomMember.builder()
+                    .roomId(publicRoom.getId())
+                    .userId(uid)
+                    .build());
+        }
+        chatMessageRepository.save(ChatMessageEntity.builder()
+                .roomId(publicRoom.getId())
+                .senderId("admin")
+                .senderName("관리자")
+                .messageType("CHAT")
+                .content("안녕하세요! 감자 워크스페이스 전사 라운지입니다. 새 채팅방을 만들거나 팀원을 초대해 자유롭게 대화해 보세요.")
+                .build());
+        chatMessageRepository.save(ChatMessageEntity.builder()
+                .roomId(publicRoom.getId())
+                .senderId("dev1")
+                .senderName("김개발")
+                .messageType("STICKER")
+                .content("STICKER:gamza|🥔|감자 코딩국!")
+                .build());
+
+        ChatRoom devRoom = chatRoomRepository.save(ChatRoom.builder()
+                .name("개발팀 채팅방")
+                .roomType("DEPARTMENT")
+                .roomKey("DEPT:개발팀")
+                .creatorId("admin")
+                .build());
+        for (String uid : List.of("dev1", "dev2")) {
+            chatRoomMemberRepository.save(ChatRoomMember.builder()
+                    .roomId(devRoom.getId())
+                    .userId(uid)
+                    .build());
+        }
+        chatMessageRepository.save(ChatMessageEntity.builder()
+                .roomId(devRoom.getId())
+                .senderId("dev1")
+                .senderName("김개발")
+                .messageType("CHAT")
+                .content("오늘 배포 전 최종 테스트 파이팅입니다! 🚀")
+                .build());
+
+        ChatRoom adminRoom = chatRoomRepository.save(ChatRoom.builder()
+                .name("관리팀 채팅방")
+                .roomType("DEPARTMENT")
+                .roomKey("DEPT:관리팀")
+                .creatorId("admin")
+                .build());
+        chatRoomMemberRepository.save(ChatRoomMember.builder()
+                .roomId(adminRoom.getId())
+                .userId("admin")
+                .build());
+
+        ChatRoom planRoom = chatRoomRepository.save(ChatRoom.builder()
+                .name("기획팀 채팅방")
+                .roomType("DEPARTMENT")
+                .roomKey("DEPT:기획팀")
+                .creatorId("admin")
+                .build());
+        chatRoomMemberRepository.save(ChatRoomMember.builder()
+                .roomId(planRoom.getId())
+                .userId("plan1")
+                .build());
     }
 }

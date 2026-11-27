@@ -16,6 +16,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -50,6 +51,17 @@ class DomainApiIntegrationTest {
                 .userName("김개발")
                 .department("개발팀")
                 .position("팀장")
+                .deleteFlag(0)
+                .build());
+    }
+
+    private SessionUserPrincipal dev2Principal() {
+        return new SessionUserPrincipal(UserVO.builder()
+                .seq(3)
+                .userId("dev2")
+                .userName("이코딩")
+                .department("개발팀")
+                .position("사원")
                 .deleteFlag(0)
                 .build());
     }
@@ -331,6 +343,96 @@ class DomainApiIntegrationTest {
         // 프로젝트 삭제
         mockMvc.perform(delete("/api/projects/{number}", projectNumber).with(user(devPrincipal())))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("메신저 멀티 채팅방: 기본방 조회 -> 1:1 DM 생성/재사용 -> 메시지/스티커 저장 -> 멤버 초대(그룹 승격) -> 권한 검증 및 방 삭제")
+    void chatRoomLifecycleFlow() throws Exception {
+        // 1. 기본 채팅방(전사 라운지 + 개발팀 채팅방) 조회
+        MvcResult roomsRes = mockMvc.perform(get("/api/chat/rooms").with(user(devPrincipal())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.length()").value(greaterThanOrEqualTo(2)))
+                .andReturn();
+
+        JsonNode roomsNode = objectMapper.readTree(roomsRes.getResponse().getContentAsString()).path("data");
+        long publicRoomId = -1;
+        for (JsonNode room : roomsNode) {
+            if ("PUBLIC".equals(room.path("roomType").asText())) {
+                publicRoomId = room.path("id").asLong();
+            }
+        }
+        assertTrue(publicRoomId > 0);
+
+        // 기본 전사 방 삭제 차단 -> 400
+        mockMvc.perform(delete("/api/chat/rooms/{roomId}", publicRoomId).with(user(adminPrincipal())))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("ERR-400"));
+
+        // 2. 1:1 DM 생성 (이름 미입력 + 1명 선택)
+        MvcResult dmCreateRes = mockMvc.perform(post("/api/chat/rooms")
+                        .with(user(devPrincipal()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"\",\"memberIds\":[\"dev2\"]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.roomType").value("DIRECT"))
+                .andExpect(jsonPath("$.data.name").value("이코딩"))
+                .andExpect(jsonPath("$.data.memberCount").value(2))
+                .andReturn();
+
+        long dmRoomId = objectMapper.readTree(dmCreateRes.getResponse().getContentAsString())
+                .path("data").path("id").asLong();
+        assertTrue(dmRoomId > 0);
+
+        // 동일 상대와 1:1 DM 재요청 시 기존 방 재사용
+        mockMvc.perform(post("/api/chat/rooms")
+                        .with(user(devPrincipal()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"\",\"memberIds\":[\"dev2\"]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(dmRoomId));
+
+        // 3. 일반 메시지 & 업무 스티커 전송 및 DB 조회 확인
+        mockMvc.perform(post("/api/chat/rooms/{roomId}/messages", dmRoomId)
+                        .with(user(devPrincipal()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"CHAT\",\"content\":\"코드 리뷰 부탁드려요! 😊\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.type").value("CHAT"))
+                .andExpect(jsonPath("$.data.senderId").value("dev1"));
+
+        mockMvc.perform(post("/api/chat/rooms/{roomId}/messages", dmRoomId)
+                        .with(user(dev2Principal()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"STICKER\",\"content\":\"STICKER:confirm|🫡|확인 완료!\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.type").value("STICKER"));
+
+        mockMvc.perform(get("/api/chat/rooms/{roomId}/messages", dmRoomId).with(user(devPrincipal())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(greaterThanOrEqualTo(3)));
+
+        // 4. 멤버 추가 초대 (1:1 DM -> GROUP 승격, 3명)
+        mockMvc.perform(post("/api/chat/rooms/{roomId}/members", dmRoomId)
+                        .with(user(devPrincipal()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"memberIds\":[\"plan1\"]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.roomType").value("GROUP"))
+                .andExpect(jsonPath("$.data.memberCount").value(3));
+
+        // 5. 개설자도 관리자도 아닌 참여자(dev2)의 방 삭제 시도 -> 403 Forbidden
+        mockMvc.perform(delete("/api/chat/rooms/{roomId}", dmRoomId).with(user(dev2Principal())))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ERR-403"));
+
+        // 6. 개설자(dev1) 방 삭제 성공 후 재조회 시 404
+        mockMvc.perform(delete("/api/chat/rooms/{roomId}", dmRoomId).with(user(devPrincipal())))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/chat/rooms/{roomId}/messages", dmRoomId).with(user(devPrincipal())))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("ERR-404"));
     }
 
     @Test
