@@ -15,6 +15,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.time.YearMonth;
+
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.junit.jupiter.api.Assertions.*;
@@ -433,6 +436,76 @@ class DomainApiIntegrationTest {
         mockMvc.perform(get("/api/chat/rooms/{roomId}/messages", dmRoomId).with(user(devPrincipal())))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("ERR-404"));
+    }
+
+    @Test
+    @DisplayName("근태관리: 출근 -> 중복 출근 차단(409) -> 메모 수정 -> 퇴근 -> 월간 리포트 -> 관리자 일일 현황(일반직원 403) -> 초기화")
+    void attendanceLifecycleAndAdminDailyFlow() throws Exception {
+        String today = LocalDate.now().toString();
+        String currentMonth = YearMonth.now().toString();
+
+        // 1. admin 오늘 출근 전 상태 확인
+        mockMvc.perform(get("/api/attendance/today").with(user(adminPrincipal())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.workState").value("BEFORE"));
+
+        // 2. 출근 처리
+        mockMvc.perform(post("/api/attendance/check-in")
+                        .with(user(adminPrincipal()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"memo\":\"본사 출근\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.workState").value("WORKING"))
+                .andExpect(jsonPath("$.data.memo").value("본사 출근"));
+
+        // 3. 중복 출근 차단 -> 409 Conflict
+        mockMvc.perform(post("/api/attendance/check-in").with(user(adminPrincipal())))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ERR-409"));
+
+        // 4. 메모 수정
+        mockMvc.perform(put("/api/attendance/{workDate}/memo", today)
+                        .with(user(adminPrincipal()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"memo\":\"오후 외근 예정\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.memo").value("오후 외근 예정"));
+
+        // 5. 퇴근 처리
+        mockMvc.perform(post("/api/attendance/check-out").with(user(adminPrincipal())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.workState").value("DONE"));
+
+        // 6. 월간 근태 리포트 조회
+        mockMvc.perform(get("/api/attendance/monthly")
+                        .param("yearMonth", currentMonth)
+                        .with(user(adminPrincipal())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.yearMonth").value(currentMonth))
+                .andExpect(jsonPath("$.data.totalWorkDays").value(greaterThanOrEqualTo(1)))
+                .andExpect(jsonPath("$.data.weeklyMaxMinutes").value(3120));
+
+        // 7. 관리자 일일 전 직원 현황 조회 (관리자 200 / 일반 직원 403)
+        mockMvc.perform(get("/api/admin/attendance/daily")
+                        .param("date", today)
+                        .with(user(adminPrincipal())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalEmployees").value(greaterThanOrEqualTo(4)))
+                .andExpect(jsonPath("$.data.workingCount").value(greaterThanOrEqualTo(2)))
+                .andExpect(jsonPath("$.data.doneCount").value(greaterThanOrEqualTo(1)));
+
+        mockMvc.perform(get("/api/admin/attendance/daily")
+                        .with(user(devPrincipal())))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ERR-403"));
+
+        // 8. 오늘 기록 초기화 -> 다시 BEFORE 상태
+        mockMvc.perform(delete("/api/attendance/today").with(user(adminPrincipal())))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/attendance/today").with(user(adminPrincipal())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.workState").value("BEFORE"));
     }
 
     @Test

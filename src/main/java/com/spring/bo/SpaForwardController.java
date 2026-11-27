@@ -22,6 +22,8 @@ public class SpaForwardController {
             "/userHolidayApply",
             "/userHolidayCheck",
             "/adminHoliday",
+            "/userAttendance",
+            "/adminAttendance",
             "/userTeamSchedule",
             "/userTask",
             "/chatting"

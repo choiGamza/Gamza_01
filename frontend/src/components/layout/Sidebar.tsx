@@ -5,6 +5,7 @@ import {
   CalendarCheck,
   ChevronDown,
   ClipboardList,
+  Clock,
   Home,
   Newspaper,
   Settings,
@@ -28,6 +29,12 @@ const MENU_ITEMS: MenuItem[] = [
     label: '홈',
     icon: <Home className="h-[18px] w-[18px]" />,
     to: '/home',
+  },
+  {
+    id: 'user-attendance',
+    label: '근태 리포트',
+    icon: <Clock className="h-[18px] w-[18px]" />,
+    to: '/userAttendance',
   },
   {
     id: 'user-org',
@@ -65,6 +72,11 @@ const MENU_ITEMS: MenuItem[] = [
     icon: <Settings className="h-[18px] w-[18px]" />,
     adminOnly: true,
     children: [
+      {
+        id: 'admin-attendance',
+        label: '전 직원 근태 현황',
+        to: '/adminAttendance',
+      },
       {
         id: 'admin-org',
         label: '조직 관리',

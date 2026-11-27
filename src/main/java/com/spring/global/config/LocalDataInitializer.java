@@ -11,7 +11,11 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -34,6 +38,7 @@ public class LocalDataInitializer implements ApplicationRunner {
     private final ChatRoomRepository chatRoomRepository;
     private final ChatRoomMemberRepository chatRoomMemberRepository;
     private final ChatMessageRepository chatMessageRepository;
+    private final AttendanceRepository attendanceRepository;
     private final BCryptPasswordEncoder passwordEncoder;
 
     @Override
@@ -219,6 +224,7 @@ public class LocalDataInitializer implements ApplicationRunner {
                 .build());
 
         seedInitialChatRooms();
+        seedInitialAttendance();
 
         log.info("로컬 H2 초기 샘플 데이터 주입 완료 (테스트 계정: admin/admin, dev1/1234, dev2/1234, plan1/1234)");
     }
@@ -291,6 +297,86 @@ public class LocalDataInitializer implements ApplicationRunner {
         chatRoomMemberRepository.save(ChatRoomMember.builder()
                 .roomId(planRoom.getId())
                 .userId("plan1")
+                .build());
+    }
+
+    private void seedInitialAttendance() {
+        LocalDate today = LocalDate.now();
+        List<LocalDate> recentWeekdays = new ArrayList<>();
+        LocalDate cursor = today.minusDays(1);
+        while (recentWeekdays.size() < 6) {
+            DayOfWeek dow = cursor.getDayOfWeek();
+            if (dow != DayOfWeek.SATURDAY && dow != DayOfWeek.SUNDAY) {
+                recentWeekdays.add(cursor);
+            }
+            cursor = cursor.minusDays(1);
+        }
+
+        // 과거 평일 6일 샘플 근태 기록 (월간 캘린더 & 주간 52시간 게이지 시각화용)
+        for (int i = 0; i < recentWeekdays.size(); i++) {
+            LocalDate day = recentWeekdays.get(i);
+
+            // admin
+            LocalTime adminIn = (i == 2) ? LocalTime.of(9, 18) : LocalTime.of(8, 52);
+            LocalTime adminOut = (i == 1) ? LocalTime.of(18, 35) : LocalTime.of(18, 12);
+            String adminStatus = (i == 2) ? "LATE" : "NORMAL";
+            String adminMemo = (i == 2) ? "외부 미팅 후 출근" : (i == 0 ? "정상 근무" : null);
+            saveAttendanceRow("admin", day, adminIn, adminOut, adminStatus, adminMemo);
+
+            // dev1
+            LocalTime dev1In = LocalTime.of(8, 55);
+            LocalTime dev1Out = (i == 0) ? LocalTime.of(19, 10) : LocalTime.of(18, 20);
+            saveAttendanceRow("dev1", day, dev1In, dev1Out, "NORMAL", i == 0 ? "배포 준비 야근" : null);
+
+            // dev2
+            LocalTime dev2In = LocalTime.of(9, 3);
+            LocalTime dev2Out = (i == 3) ? LocalTime.of(16, 40) : LocalTime.of(18, 5);
+            String dev2Status = (i == 3) ? "EARLY_LEAVE" : "NORMAL";
+            saveAttendanceRow("dev2", day, dev2In, dev2Out, dev2Status, i == 3 ? "병원 진료 조퇴" : null);
+
+            // plan1
+            saveAttendanceRow("plan1", day, LocalTime.of(8, 58), LocalTime.of(18, 15), "NORMAL", null);
+        }
+
+        // 오늘 실시간 상태 (admin은 출근 전으로 비워두어 바로 출근 버튼 테스트 가능)
+        LocalTime dev1TodayIn = LocalTime.now().isAfter(LocalTime.of(8, 52))
+                ? LocalTime.of(8, 52)
+                : LocalTime.now().minusMinutes(15);
+        attendanceRepository.save(Attendance.builder()
+                .userId("dev1")
+                .workDate(today)
+                .checkInAt(LocalDateTime.of(today, dev1TodayIn))
+                .workMinutes(0)
+                .status("NORMAL")
+                .memo("그룹웨어 근태 기능 개발")
+                .build());
+
+        LocalTime plan1TodayIn = LocalTime.now().isAfter(LocalTime.of(9, 24))
+                ? LocalTime.of(9, 24)
+                : LocalTime.now().minusMinutes(5);
+        attendanceRepository.save(Attendance.builder()
+                .userId("plan1")
+                .workDate(today)
+                .checkInAt(LocalDateTime.of(today, plan1TodayIn))
+                .workMinutes(0)
+                .status("LATE")
+                .memo("교통 정체로 지연 출근")
+                .build());
+    }
+
+    private void saveAttendanceRow(String userId, LocalDate day, LocalTime inTime, LocalTime outTime,
+                                   String status, String memo) {
+        LocalDateTime inDt = LocalDateTime.of(day, inTime);
+        LocalDateTime outDt = LocalDateTime.of(day, outTime);
+        int mins = (int) java.time.Duration.between(inDt, outDt).toMinutes();
+        attendanceRepository.save(Attendance.builder()
+                .userId(userId)
+                .workDate(day)
+                .checkInAt(inDt)
+                .checkOutAt(outDt)
+                .workMinutes(Math.max(0, mins))
+                .status(status)
+                .memo(memo)
                 .build());
     }
 }

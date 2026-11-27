@@ -27,6 +27,12 @@ const HolidayCheckPage = lazy(() =>
 const AdminHolidayPage = lazy(() =>
   import('@/pages/AdminHolidayPage').then((m) => ({ default: m.AdminHolidayPage })),
 );
+const AttendancePage = lazy(() =>
+  import('@/pages/AttendancePage').then((m) => ({ default: m.AttendancePage })),
+);
+const AdminAttendancePage = lazy(() =>
+  import('@/pages/AdminAttendancePage').then((m) => ({ default: m.AdminAttendancePage })),
+);
 const TeamSchedulePage = lazy(() =>
   import('@/pages/TeamSchedulePage').then((m) => ({ default: m.TeamSchedulePage })),
 );
@@ -101,6 +107,17 @@ export default function App() {
           }
         >
           <Route path="/home" element={<HomePage />} />
+
+          {/* 근태 관리 (나의 월간 근무 리포트 / 관리자 전 직원 출근 현황) */}
+          <Route path="/userAttendance" element={<AttendancePage />} />
+          <Route
+            path="/adminAttendance"
+            element={
+              <AdminRoute>
+                <AdminAttendancePage />
+              </AdminRoute>
+            }
+          />
 
           {/* 7-2: 회사 조직도 + 관리자 부서/회원 관리 */}
           <Route path="/userOrganization" element={<OrganizationPage />} />
