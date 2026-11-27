@@ -9,6 +9,9 @@ const HomePage = lazy(() => import('@/pages/HomePage').then((m) => ({ default: m
 const CalendarPage = lazy(() =>
   import('@/pages/CalendarPage').then((m) => ({ default: m.CalendarPage })),
 );
+const ApprovalPage = lazy(() =>
+  import('@/pages/ApprovalPage').then((m) => ({ default: m.ApprovalPage })),
+);
 const OrganizationPage = lazy(() =>
   import('@/pages/OrganizationPage').then((m) => ({ default: m.OrganizationPage })),
 );
@@ -111,6 +114,7 @@ export default function App() {
         >
           <Route path="/home" element={<HomePage />} />
           <Route path="/calendar" element={<CalendarPage />} />
+          <Route path="/approvals" element={<ApprovalPage />} />
 
           {/* 근태 관리 (나의 월간 근무 리포트 / 관리자 전 직원 출근 현황) */}
           <Route path="/userAttendance" element={<AttendancePage />} />

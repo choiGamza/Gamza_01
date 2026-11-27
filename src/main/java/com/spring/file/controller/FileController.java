@@ -65,6 +65,17 @@ public class FileController {
         return ApiResponse.ok(fileStorageService.uploadProjectFiles(projectNumber, files, user));
     }
 
+    @Operation(summary = "전자결재 문서 증빙 파일·이미지 다중 첨부 (기안자 또는 관리자)")
+    @PostMapping(value = "/files/approval/{documentId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ApiResponse<List<UploadedFileVO>> uploadApprovalFiles(
+            @PathVariable("documentId") long documentId,
+            @RequestPart("files") List<MultipartFile> files,
+            @AuthenticationPrincipal SessionUserPrincipal principal,
+            HttpSession session) {
+        UserVO user = SecuritySessionHelper.resolveUser(principal, session);
+        return ApiResponse.ok(fileStorageService.uploadApprovalFiles(documentId, files, user));
+    }
+
     @Operation(summary = "사원 프로필 사진 업로드 (관리자 전용)")
     @PostMapping(value = "/admin/members/{userId}/profile-image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<UserVO> uploadMemberProfileImage(

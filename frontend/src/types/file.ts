@@ -1,4 +1,4 @@
-export type FileTargetType = 'NOTICE' | 'PROJECT' | 'PROFILE';
+export type FileTargetType = 'NOTICE' | 'PROJECT' | 'PROFILE' | 'APPROVAL';
 
 export interface UploadedFileItem {
   id: number;

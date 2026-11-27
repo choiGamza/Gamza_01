@@ -6,6 +6,7 @@ import {
   CalendarCheck2,
   CalendarDays,
   CheckCheck,
+  FileCheck2,
   FolderKanban,
   Megaphone,
   MessageSquare,
@@ -61,6 +62,13 @@ function getNotificationMeta(type: string) {
         icon: CalendarDays,
         iconBg: 'bg-teal-100 text-teal-600',
         pill: 'bg-teal-50 text-teal-700',
+      };
+    case 'APPROVAL':
+      return {
+        label: '전자결재',
+        icon: FileCheck2,
+        iconBg: 'bg-rose-100 text-rose-600',
+        pill: 'bg-rose-50 text-rose-700',
       };
     default:
       return {

@@ -16,6 +16,7 @@ public class SpaForwardController {
             "/login",
             "/home",
             "/calendar",
+            "/approvals",
             "/userOrganization",
             "/adminOrganization",
             "/adminRegister",

@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ClipboardList,
   Clock,
+  FileCheck2,
   Home,
   Newspaper,
   Settings,
@@ -36,6 +37,12 @@ const MENU_ITEMS: MenuItem[] = [
     label: '공유 캘린더',
     icon: <CalendarDays className="h-[18px] w-[18px]" />,
     to: '/calendar',
+  },
+  {
+    id: 'approvals',
+    label: '전자결재',
+    icon: <FileCheck2 className="h-[18px] w-[18px]" />,
+    to: '/approvals',
   },
   {
     id: 'user-attendance',

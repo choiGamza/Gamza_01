@@ -1,7 +1,7 @@
 # 🗄️ Gamza WorkSpace 데이터베이스 스키마 명세서
 
 > **기준**: Spring Boot 3.3.6 + Spring Data JPA (Hibernate) / MySQL 8.0 (`utf8mb4`) · 로컬 H2 (`MODE=MySQL`)  
-> **엔티티 경로**: `src/main/java/com/spring/domain/entity/` (총 **17개 테이블**)
+> **엔티티 경로**: `src/main/java/com/spring/domain/entity/` (총 **20개 테이블**)
 
 ---
 
@@ -26,7 +26,7 @@
        username: YOUR_DB_USER
        password: YOUR_DB_PASSWORD
    ```
-3. Spring Boot를 실행하면 Hibernate가 아래 **17개 테이블과 누락된 컬럼을 자동 생성(`update`)** 합니다.
+3. Spring Boot를 실행하면 Hibernate가 아래 **20개 테이블과 누락된 컬럼을 자동 생성(`update`)** 합니다.
 4. 직접 테이블을 수동 생성하거나 운영 환경에서 `ddl-auto: validate`로 전환하려면 문서 하단의 **[5. MySQL 8.0 전체 DDL 스크립트](#5-mysql-80-전체-ddl-스크립트)**를 그대로 실행하세요.
 
 > **⚠️ 주의 (최초 MySQL 기동 시 관리자 계정)**  
@@ -35,27 +35,30 @@
 
 ---
 
-## 2. 전체 테이블 목록 (17개)
+## 2. 전체 테이블 목록 (20개)
 
 | # | 도메인 | 테이블명 | JPA Entity | 설명 |
 | :-: | --- | --- | --- | --- |
 | 1 | 조직/회원 | `department` | `Department` | 사내 부서 및 소속 인원 수 |
 | 2 | 조직/회원 | `` `user` `` | `Member` | 직원 계정 및 프로필 정보 (Soft Delete) |
 | 3 | 근태 | `attendance` | `Attendance` | 직원 일일 출퇴근·근무시간·지각/조퇴·메모 🆕 |
-| 4 | 알림 | `notification` | `Notification` | 실시간 알림 센터 (공지·댓글·휴가·프로젝트·캘린더 알림) 🆕 |
+| 4 | 알림 | `notification` | `Notification` | 실시간 알림 센터 (공지·댓글·휴가·프로젝트·캘린더·전자결재 알림) 🆕 |
 | 5 | 캘린더 | `calendar_event` | `CalendarEvent` | 전사·부서·개인 공유 캘린더 일정 🆕 |
-| 6 | 파일/이미지 | `uploaded_file` | `UploadedFile` | 게시글·프로젝트 첨부파일 및 사원 프로필 이미지 메타데이터 🆕 |
-| 7 | 게시판 | `notice` | `Notice` | 공지사항 및 사내 자유게시판 게시글 |
-| 8 | 게시판 | `noticereply` | `NoticeReply` | 게시글 댓글 |
-| 9 | 휴가 | `holiday` | `Holiday` | 직원 휴가 신청 및 결재 상태 |
-| 10 | 개인업무 | `task` | `PersonalTask` | 개인 스티커 메모 (위치·크기·색상·zIndex 포함) |
-| 11 | 팀 프로젝트 | `projectmember` | `ProjectMember` | 프로젝트 메타 정보·참여자·진행률 |
-| 12 | 팀 프로젝트 | `projecttask` | `ProjectTask` | 프로젝트 내 업무 대분류 |
-| 13 | 팀 프로젝트 | `projecttaskdetail` | `ProjectTaskDetail` | 업무 대분류 하위의 세부 체크리스트 |
-| 14 | 팀 프로젝트 | `projectfile` | `ProjectFile` | 프로젝트 첨부파일 메타 정보 (레거시 호환) |
-| 15 | 메신저 | `chat_room` | `ChatRoom` | 멀티 채팅방 (전사/부서/1:1 DM/그룹) |
-| 16 | 메신저 | `chat_room_member` | `ChatRoomMember` | 채팅방 참여 멤버 매핑 |
-| 17 | 메신저 | `chat_message` | `ChatMessageEntity` | 채팅방 실시간 메시지 · 업무 스티커 · 시스템 안내 |
+| 6 | 파일/이미지 | `uploaded_file` | `UploadedFile` | 게시글·프로젝트·전자결재 첨부파일 및 사원 프로필 이미지 메타데이터 🆕 |
+| 7 | 전자결재 | `approval_document` | `ApprovalDocument` | 전자결재 기안 문서 (지출결의서·품의서·외근/출장·일반기안) 🆕 |
+| 8 | 전자결재 | `approval_line` | `ApprovalLine` | 전자결재 다단계 결재선 · 승인/반려 도장 및 의견 🆕 |
+| 9 | 전자결재 | `approval_reference` | `ApprovalReference` | 전자결재 참조인(CC · 열람/알림 공유 대상) 🆕 |
+| 10 | 게시판 | `notice` | `Notice` | 공지사항 및 사내 자유게시판 게시글 |
+| 11 | 게시판 | `noticereply` | `NoticeReply` | 게시글 댓글 |
+| 12 | 휴가 | `holiday` | `Holiday` | 직원 휴가 신청 및 결재 상태 |
+| 13 | 개인업무 | `task` | `PersonalTask` | 개인 스티커 메모 (위치·크기·색상·zIndex 포함) |
+| 14 | 팀 프로젝트 | `projectmember` | `ProjectMember` | 프로젝트 메타 정보·참여자·진행률 |
+| 15 | 팀 프로젝트 | `projecttask` | `ProjectTask` | 프로젝트 내 업무 대분류 |
+| 16 | 팀 프로젝트 | `projecttaskdetail` | `ProjectTaskDetail` | 업무 대분류 하위의 세부 체크리스트 |
+| 17 | 팀 프로젝트 | `projectfile` | `ProjectFile` | 프로젝트 첨부파일 메타 정보 (레거시 호환) |
+| 18 | 메신저 | `chat_room` | `ChatRoom` | 멀티 채팅방 (전사/부서/1:1 DM/그룹) |
+| 19 | 메신저 | `chat_room_member` | `ChatRoomMember` | 채팅방 참여 멤버 매핑 |
+| 20 | 메신저 | `chat_message` | `ChatMessageEntity` | 채팅방 실시간 메시지 · 업무 스티커 · 시스템 안내 |
 
 ---
 
@@ -68,6 +71,11 @@ erDiagram
     user ||--o{ notification : "recipient_id"
     user ||--o{ calendar_event : "creator_id"
     user ||--o{ uploaded_file : "uploader_id"
+    user ||--o{ approval_document : "drafter_id"
+    approval_document ||--o{ approval_line : "document_id"
+    user ||--o{ approval_line : "approver_id"
+    approval_document ||--o{ approval_reference : "document_id"
+    user ||--o{ approval_reference : "referrer_id"
     user ||--o{ notice : "name = user_id"
     notice ||--o{ noticereply : "bid"
     user ||--o{ holiday : "id = user_id"
@@ -190,8 +198,8 @@ erDiagram
 | 컬럼명 | MySQL 타입 | NULL | 키 / 제약 | 기본값 | Java 필드 | 설명 |
 | --- | --- | :-: | --- | --- | --- | --- |
 | `id` | `BIGINT` | NO | **PK**, `AUTO_INCREMENT` | - | `id` | 파일 일련번호 |
-| `target_type` | `VARCHAR(30)` | NO | **INDEX** | - | `targetType` | 첨부 대상 (`NOTICE`, `PROJECT`, `PROFILE`) |
-| `target_id` | `VARCHAR(60)` | NO | **INDEX** | - | `targetId` | 대상 ID (게시글 `bid`, 프로젝트 `number`, 직원 `user_id`) |
+| `target_type` | `VARCHAR(30)` | NO | **INDEX** | - | `targetType` | 첨부 대상 (`NOTICE`, `PROJECT`, `PROFILE`, `APPROVAL`) |
+| `target_id` | `VARCHAR(60)` | NO | **INDEX** | - | `targetId` | 대상 ID (게시글 `bid`, 프로젝트 `number`, 결재 문서 `id`, 직원 `user_id`) |
 | `original_name` | `VARCHAR(255)` | NO | - | - | `originalName` | 원본 파일명 |
 | `stored_name` | `VARCHAR(255)` | NO | **UNIQUE** | - | `storedName` | 디스크 저장 UUID 파일명 |
 | `content_type` | `VARCHAR(120)` | NO | - | `'application/octet-stream'` | `contentType` | MIME 타입 (`image/png`, `application/pdf` 등) |
@@ -199,6 +207,68 @@ erDiagram
 | `uploader_id` | `VARCHAR(50)` | NO | - | - | `uploaderId` | 업로더 `user_id` |
 | `uploader_name` | `VARCHAR(50)` | NO | - | - | `uploaderName` | 업로더 이름 |
 | `created_at` | `DATETIME(6)` | NO | - | `NOW()` | `createdAt` | 업로드 일시 |
+
+---
+
+### 4-5-2. `approval_document` (전자결재 기안 문서) 🆕
+* Entity: `com.spring.domain.entity.ApprovalDocument`
+* 인덱스: `idx_approval_doc_drafter (drafter_id)`, `idx_approval_doc_status (status)`
+
+| 컬럼명 | MySQL 타입 | NULL | 키 / 제약 | 기본값 | Java 필드 | 설명 |
+| --- | --- | :-: | --- | --- | --- | --- |
+| `id` | `BIGINT` | NO | **PK**, `AUTO_INCREMENT` | - | `id` | 결재 문서 일련번호 |
+| `doc_no` | `VARCHAR(30)` | NO | **UNIQUE** | - | `docNo` | 자동 채번 문서번호 (`GAMZA-2026-0001`) |
+| `doc_type` | `VARCHAR(30)` | NO | - | - | `docType` | 문서 유형 (`EXPENSE`, `PROPOSAL`, `TRIP`, `GENERAL`) |
+| `title` | `VARCHAR(200)` | NO | - | - | `title` | 기안 제목 |
+| `content` | `TEXT` | NO | - | - | `content` | 기안 상세 내용 |
+| `amount` | `BIGINT` | YES | - | - | `amount` | 지출·예산 금액(원) |
+| `start_date` | `VARCHAR(20)` | YES | - | - | `startDate` | 시작일 / 시행일 (`YYYY-MM-DD`) |
+| `end_date` | `VARCHAR(20)` | YES | - | - | `endDate` | 종료일 (`YYYY-MM-DD`) |
+| `drafter_id` | `VARCHAR(50)` | NO | **INDEX** | - | `drafterId` | 기안자 `user_id` |
+| `drafter_name` | `VARCHAR(50)` | NO | - | - | `drafterName` | 기안자 이름 |
+| `drafter_dept` | `VARCHAR(50)` | YES | - | - | `drafterDept` | 기안자 부서 |
+| `drafter_position` | `VARCHAR(50)` | YES | - | - | `drafterPosition` | 기안자 직급 |
+| `status` | `VARCHAR(20)` | NO | **INDEX** | `'PENDING'` | `status` | 문서 상태 (`PENDING`, `IN_PROGRESS`, `APPROVED`, `REJECTED`, `CANCELED`) |
+| `current_step` | `INT` | NO | - | `1` | `currentStep` | 현재 결재 대기 순서 (1~5) |
+| `total_steps` | `INT` | NO | - | - | `totalSteps` | 총 결재 단계 수 |
+| `created_at` | `DATETIME(6)` | NO | - | `NOW()` | `createdAt` | 기안 일시 |
+| `updated_at` | `DATETIME(6)` | NO | - | `NOW()` | `updatedAt` | 수정 일시 |
+| `completed_at` | `DATETIME(6)` | YES | - | - | `completedAt` | 최종 승인·반려·회수 일시 |
+
+---
+
+### 4-5-3. `approval_line` (전자결재 다단계 결재선) 🆕
+* Entity: `com.spring.domain.entity.ApprovalLine`
+* 인덱스: `idx_approval_line_doc (document_id, step_order)`, `idx_approval_line_approver (approver_id, status)`
+
+| 컬럼명 | MySQL 타입 | NULL | 키 / 제약 | 기본값 | Java 필드 | 설명 |
+| --- | --- | :-: | --- | --- | --- | --- |
+| `id` | `BIGINT` | NO | **PK**, `AUTO_INCREMENT` | - | `id` | 결재선 일련번호 |
+| `document_id` | `BIGINT` | NO | **INDEX** | - | `documentId` | 대상 결재 문서 `approval_document.id` |
+| `step_order` | `INT` | NO | **INDEX** | - | `stepOrder` | 결재 순서 (`1`, `2`, `3`...) |
+| `approver_id` | `VARCHAR(50)` | NO | **INDEX** | - | `approverId` | 결재자 `user_id` |
+| `approver_name` | `VARCHAR(50)` | NO | - | - | `approverName` | 결재자 이름 |
+| `approver_dept` | `VARCHAR(50)` | YES | - | - | `approverDept` | 결재자 부서 |
+| `approver_position` | `VARCHAR(50)` | YES | - | - | `approverPosition` | 결재자 직급 |
+| `status` | `VARCHAR(20)` | NO | **INDEX** | `'WAITING'` | `status` | 단계 상태 (`WAITING`, `APPROVED`, `REJECTED`) |
+| `comment` | `VARCHAR(500)` | YES | - | - | `comment` | 결재 승인/반려 의견 |
+| `acted_at` | `DATETIME(6)` | YES | - | - | `actedAt` | 결재 처리 일시 |
+
+---
+
+### 4-5-4. `approval_reference` (전자결재 참조인 / CC) 🆕
+* Entity: `com.spring.domain.entity.ApprovalReference`
+* 인덱스: `idx_approval_ref_doc (document_id)`, `idx_approval_ref_user (referrer_id)`
+
+| 컬럼명 | MySQL 타입 | NULL | 키 / 제약 | 기본값 | Java 필드 | 설명 |
+| --- | --- | :-: | --- | --- | --- | --- |
+| `id` | `BIGINT` | NO | **PK**, `AUTO_INCREMENT` | - | `id` | 참조인 매핑 일련번호 |
+| `document_id` | `BIGINT` | NO | **INDEX** | - | `documentId` | 대상 결재 문서 `approval_document.id` |
+| `referrer_id` | `VARCHAR(50)` | NO | **INDEX** | - | `referrerId` | 참조인 `user_id` |
+| `referrer_name` | `VARCHAR(50)` | NO | - | - | `referrerName` | 참조인 이름 |
+| `referrer_dept` | `VARCHAR(50)` | YES | - | - | `referrerDept` | 참조인 부서 |
+| `referrer_position` | `VARCHAR(50)` | YES | - | - | `referrerPosition` | 참조인 직급 |
+| `created_at` | `DATETIME(6)` | NO | - | `NOW()` | `createdAt` | 등록 일시 |
 
 ---
 
@@ -601,6 +671,63 @@ CREATE TABLE IF NOT EXISTS chat_message (
   created_at   DATETIME(6)   NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   PRIMARY KEY (id),
   KEY idx_chat_message_room_id (room_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 17. 전자결재 기안 문서
+CREATE TABLE IF NOT EXISTS approval_document (
+  id               BIGINT       NOT NULL AUTO_INCREMENT,
+  doc_no           VARCHAR(30)  NOT NULL,
+  doc_type         VARCHAR(30)  NOT NULL,
+  title            VARCHAR(200) NOT NULL,
+  content          TEXT         NOT NULL,
+  amount           BIGINT       NULL,
+  start_date       VARCHAR(20)  NULL,
+  end_date         VARCHAR(20)  NULL,
+  drafter_id       VARCHAR(50)  NOT NULL,
+  drafter_name     VARCHAR(50)  NOT NULL,
+  drafter_dept     VARCHAR(50)  NULL,
+  drafter_position VARCHAR(50)  NULL,
+  status           VARCHAR(20)  NOT NULL DEFAULT 'PENDING',
+  current_step     INT          NOT NULL DEFAULT 1,
+  total_steps      INT          NOT NULL,
+  created_at       DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  updated_at       DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  completed_at     DATETIME(6)  NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_approval_doc_no (doc_no),
+  KEY idx_approval_doc_drafter (drafter_id),
+  KEY idx_approval_doc_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 18. 전자결재 다단계 결재선
+CREATE TABLE IF NOT EXISTS approval_line (
+  id                BIGINT       NOT NULL AUTO_INCREMENT,
+  document_id       BIGINT       NOT NULL,
+  step_order        INT          NOT NULL,
+  approver_id       VARCHAR(50)  NOT NULL,
+  approver_name     VARCHAR(50)  NOT NULL,
+  approver_dept     VARCHAR(50)  NULL,
+  approver_position VARCHAR(50)  NULL,
+  status            VARCHAR(20)  NOT NULL DEFAULT 'WAITING',
+  comment           VARCHAR(500) NULL,
+  acted_at          DATETIME(6)  NULL,
+  PRIMARY KEY (id),
+  KEY idx_approval_line_doc (document_id, step_order),
+  KEY idx_approval_line_approver (approver_id, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 19. 전자결재 참조인(CC)
+CREATE TABLE IF NOT EXISTS approval_reference (
+  id                BIGINT      NOT NULL AUTO_INCREMENT,
+  document_id       BIGINT      NOT NULL,
+  referrer_id       VARCHAR(50) NOT NULL,
+  referrer_name     VARCHAR(50) NOT NULL,
+  referrer_dept     VARCHAR(50) NULL,
+  referrer_position VARCHAR(50) NULL,
+  created_at        DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (id),
+  KEY idx_approval_ref_doc (document_id),
+  KEY idx_approval_ref_user (referrer_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 ```
 

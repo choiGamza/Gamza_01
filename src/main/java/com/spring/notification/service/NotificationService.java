@@ -30,6 +30,7 @@ public class NotificationService {
     public static final String TYPE_HOLIDAY = "HOLIDAY";
     public static final String TYPE_PROJECT = "PROJECT";
     public static final String TYPE_CALENDAR = "CALENDAR";
+    public static final String TYPE_APPROVAL = "APPROVAL";
     public static final String TYPE_SYSTEM = "SYSTEM";
 
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("MM.dd HH:mm");

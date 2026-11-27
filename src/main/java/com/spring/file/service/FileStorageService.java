@@ -1,8 +1,12 @@
 package com.spring.file.service;
 
+import com.spring.domain.entity.ApprovalDocument;
 import com.spring.domain.entity.Member;
 import com.spring.domain.entity.Notice;
 import com.spring.domain.entity.UploadedFile;
+import com.spring.domain.repository.ApprovalDocumentRepository;
+import com.spring.domain.repository.ApprovalLineRepository;
+import com.spring.domain.repository.ApprovalReferenceRepository;
 import com.spring.domain.repository.MemberRepository;
 import com.spring.domain.repository.NoticeRepository;
 import com.spring.domain.repository.ProjectMemberRepository;
@@ -37,6 +41,7 @@ public class FileStorageService {
     public static final String TARGET_NOTICE = "NOTICE";
     public static final String TARGET_PROJECT = "PROJECT";
     public static final String TARGET_PROFILE = "PROFILE";
+    public static final String TARGET_APPROVAL = "APPROVAL";
 
     private static final long MAX_GENERAL_FILE_BYTES = 20L * 1024 * 1024; // 20MB
     private static final long MAX_PROFILE_IMAGE_BYTES = 5L * 1024 * 1024; // 5MB
@@ -53,6 +58,9 @@ public class FileStorageService {
     private final NoticeRepository noticeRepository;
     private final ProjectMemberRepository projectMemberRepository;
     private final MemberRepository memberRepository;
+    private final ApprovalDocumentRepository approvalDocumentRepository;
+    private final ApprovalLineRepository approvalLineRepository;
+    private final ApprovalReferenceRepository approvalReferenceRepository;
     private final Path uploadRoot;
 
     public FileStorageService(
@@ -60,11 +68,17 @@ public class FileStorageService {
             NoticeRepository noticeRepository,
             ProjectMemberRepository projectMemberRepository,
             MemberRepository memberRepository,
+            ApprovalDocumentRepository approvalDocumentRepository,
+            ApprovalLineRepository approvalLineRepository,
+            ApprovalReferenceRepository approvalReferenceRepository,
             @Value("${file.upload-dir:./uploads}") String uploadDir) {
         this.uploadedFileRepository = uploadedFileRepository;
         this.noticeRepository = noticeRepository;
         this.projectMemberRepository = projectMemberRepository;
         this.memberRepository = memberRepository;
+        this.approvalDocumentRepository = approvalDocumentRepository;
+        this.approvalLineRepository = approvalLineRepository;
+        this.approvalReferenceRepository = approvalReferenceRepository;
         this.uploadRoot = Paths.get(uploadDir).toAbsolutePath().normalize();
     }
 
@@ -78,6 +92,9 @@ public class FileStorageService {
         if (TARGET_PROJECT.equals(safeType)) {
             int projectNum = parseInt(targetId, "프로젝트 번호가 올바르지 않습니다.");
             requireProjectAccess(projectNum, user);
+        } else if (TARGET_APPROVAL.equals(safeType)) {
+            long docId = parseLong(targetId, "결재 문서 ID가 올바르지 않습니다.");
+            requireApprovalAccess(docId, user);
         }
         return uploadedFileRepository.findByTargetTypeAndTargetIdOrderByIdAsc(safeType, targetId.trim())
                 .stream()
@@ -101,6 +118,17 @@ public class FileStorageService {
         requireLogin(user);
         requireProjectAccess(projectNumber, user);
         return storeMultipleFiles(TARGET_PROJECT, String.valueOf(projectNumber), files, user);
+    }
+
+    @Transactional
+    public List<UploadedFileVO> uploadApprovalFiles(long documentId, List<MultipartFile> files, UserVO user) {
+        requireLogin(user);
+        ApprovalDocument doc = approvalDocumentRepository.findById(documentId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "존재하지 않는 결재 문서입니다."));
+        if (!isAdmin(user) && !user.getUserId().equals(doc.getDrafterId())) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "기안자 본인 또는 관리자만 증빙 파일을 첨부할 수 있습니다.");
+        }
+        return storeMultipleFiles(TARGET_APPROVAL, String.valueOf(documentId), files, user);
     }
 
     /**
@@ -169,6 +197,9 @@ public class FileStorageService {
         if (TARGET_PROJECT.equals(meta.getTargetType())) {
             int projectNum = parseInt(meta.getTargetId(), "프로젝트 정보가 올바르지 않습니다.");
             requireProjectAccess(projectNum, user);
+        } else if (TARGET_APPROVAL.equals(meta.getTargetType())) {
+            long docId = parseLong(meta.getTargetId(), "결재 문서 정보가 올바르지 않습니다.");
+            requireApprovalAccess(docId, user);
         }
 
         Path targetPath = resolveSafePath(meta.getStoredName());
@@ -359,7 +390,7 @@ public class FileStorageService {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "targetType이 필요합니다.");
         }
         String upper = raw.trim().toUpperCase(Locale.ROOT);
-        if (!Set.of(TARGET_NOTICE, TARGET_PROJECT, TARGET_PROFILE).contains(upper)) {
+        if (!Set.of(TARGET_NOTICE, TARGET_PROJECT, TARGET_PROFILE, TARGET_APPROVAL).contains(upper)) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "지원하지 않는 첨부 대상입니다.");
         }
         return upper;
@@ -370,6 +401,26 @@ public class FileStorageService {
             return Integer.parseInt(raw.trim());
         } catch (NumberFormatException e) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, errMsg);
+        }
+    }
+
+    private long parseLong(String raw, String errMsg) {
+        try {
+            return Long.parseLong(raw.trim());
+        } catch (NumberFormatException e) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, errMsg);
+        }
+    }
+
+    private void requireApprovalAccess(long documentId, UserVO user) {
+        if (isAdmin(user)) return;
+        ApprovalDocument doc = approvalDocumentRepository.findById(documentId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "존재하지 않는 결재 문서입니다."));
+        if (user.getUserId().equals(doc.getDrafterId())) return;
+        boolean isApprover = approvalLineRepository.existsByDocumentIdAndApproverId(documentId, user.getUserId());
+        boolean isReferrer = approvalReferenceRepository.existsByDocumentIdAndReferrerId(documentId, user.getUserId());
+        if (!isApprover && !isReferrer) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "해당 결재 문서에 접근 권한이 없습니다.");
         }
     }
 

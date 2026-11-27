@@ -782,4 +782,134 @@ class DomainApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Gamza WorkSpace API")));
     }
+
+    @Test
+    @DisplayName("전자결재: 다단계 기안 상신 -> 증빙 첨부 -> 순서 위반 403 -> 1차/2차 승인 -> 반려(사유 필수) -> 기안 회수 및 삭제")
+    void electronicApprovalMultiStepWorkflow() throws Exception {
+        // 1. dev2가 2단계 지출결의서 상신 (1차: dev1 -> 2차: admin, 참조인: plan1)
+        MvcResult createRes = mockMvc.perform(post("/api/approvals")
+                        .with(user(dev2Principal()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"docType\":\"EXPENSE\",\"title\":\"테스트 모니터 구매 지출결의\",\"content\":\"개발용 27인치 모니터 1대 구매 신청\",\"amount\":320000,\"startDate\":\"2026-12-10\",\"approverIds\":[\"dev1\",\"admin\"],\"referrerIds\":[\"plan1\"]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("PENDING"))
+                .andExpect(jsonPath("$.data.currentStep").value(1))
+                .andExpect(jsonPath("$.data.totalSteps").value(2))
+                .andExpect(jsonPath("$.data.docNo").value(containsString("GAMZA-")))
+                .andExpect(jsonPath("$.data.referrers[0].referrerId").value("plan1"))
+                .andReturn();
+        long docId = objectMapper.readTree(createRes.getResponse().getContentAsString())
+                .path("data").path("id").asLong();
+
+        // 2. 기안자(dev2)가 영수증 증빙 이미지 첨부 -> 결재자(dev1) 및 참조인(plan1) 조회 성공
+        MockMultipartFile receipt = new MockMultipartFile(
+                "files", "receipt.png", "image/png", new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47});
+        mockMvc.perform(multipart("/api/files/approval/{documentId}", docId)
+                        .file(receipt)
+                        .with(user(dev2Principal())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].originalName").value("receipt.png"));
+
+        mockMvc.perform(get("/api/files")
+                        .param("targetType", "APPROVAL")
+                        .param("targetId", String.valueOf(docId))
+                        .with(user(devPrincipal())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1));
+
+        // 참조인(plan1): 참조 문서함 조회·첨부 조회 가능, 결재 승인 시도 -> 403 Forbidden
+        mockMvc.perform(get("/api/approvals").param("box", "referenced").with(user(plan1Principal())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.counts.referenced").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)));
+
+        mockMvc.perform(get("/api/files")
+                        .param("targetType", "APPROVAL")
+                        .param("targetId", String.valueOf(docId))
+                        .with(user(plan1Principal())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1));
+
+        mockMvc.perform(post("/api/approvals/{id}/approve", docId)
+                        .with(user(plan1Principal()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"comment\":\"참조인이 승인 시도\"}"))
+                .andExpect(status().isForbidden());
+
+        // 3. 2차 결재자(admin)가 1차 결재 전에 먼저 승인 시도 -> 403 Forbidden
+        mockMvc.perform(post("/api/approvals/{id}/approve", docId)
+                        .with(user(adminPrincipal()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"comment\":\"미리 승인\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ERR-403"));
+
+        // 4. 1차 결재자(dev1) 대기함 확인 후 승인 -> IN_PROGRESS, currentStep=2
+        mockMvc.perform(get("/api/approvals").param("box", "inbox").with(user(devPrincipal())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.counts.inbox").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)));
+
+        mockMvc.perform(post("/api/approvals/{id}/approve", docId)
+                        .with(user(devPrincipal()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"comment\":\"업무 필요성 확인, 1차 승인합니다.\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("IN_PROGRESS"))
+                .andExpect(jsonPath("$.data.currentStep").value(2));
+
+        // 5. 2차 결재자(admin) 최종 승인 -> APPROVED
+        mockMvc.perform(post("/api/approvals/{id}/approve", docId)
+                        .with(user(adminPrincipal()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"comment\":\"최종 승인 완료\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("APPROVED"));
+
+        // 관리자 권한으로 테스트 문서 및 첨부 정리
+        mockMvc.perform(delete("/api/approvals/{id}", docId).with(user(adminPrincipal())))
+                .andExpect(status().isOk());
+
+        // 6. 반려 흐름: 사유 누락 시 400 -> 사유 입력 시 REJECTED -> 기안자 삭제
+        MvcResult rejectDocRes = mockMvc.perform(post("/api/approvals")
+                        .with(user(devPrincipal()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"docType\":\"PROPOSAL\",\"title\":\"반려 테스트 품의\",\"content\":\"테스트 본문\",\"approverIds\":[\"plan1\"]}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        long rejectDocId = objectMapper.readTree(rejectDocRes.getResponse().getContentAsString())
+                .path("data").path("id").asLong();
+
+        mockMvc.perform(post("/api/approvals/{id}/reject", rejectDocId)
+                        .with(user(plan1Principal()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"comment\":\"   \"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("ERR-400"));
+
+        mockMvc.perform(post("/api/approvals/{id}/reject", rejectDocId)
+                        .with(user(plan1Principal()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"comment\":\"세부 견적서 보완 후 재상신 바랍니다.\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("REJECTED"));
+
+        mockMvc.perform(delete("/api/approvals/{id}", rejectDocId).with(user(devPrincipal())))
+                .andExpect(status().isOk());
+
+        // 7. 기안 회수 흐름: PENDING 상태에서 기안자 회수 -> CANCELED -> 삭제
+        MvcResult cancelDocRes = mockMvc.perform(post("/api/approvals")
+                        .with(user(devPrincipal()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"docType\":\"GENERAL\",\"title\":\"회수 테스트 기안\",\"content\":\"회수용 문서\",\"approverIds\":[\"admin\"]}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        long cancelDocId = objectMapper.readTree(cancelDocRes.getResponse().getContentAsString())
+                .path("data").path("id").asLong();
+
+        mockMvc.perform(post("/api/approvals/{id}/cancel", cancelDocId).with(user(devPrincipal())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("CANCELED"));
+
+        mockMvc.perform(delete("/api/approvals/{id}", cancelDocId).with(user(devPrincipal())))
+                .andExpect(status().isOk());
+    }
 }

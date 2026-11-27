@@ -41,6 +41,9 @@ public class LocalDataInitializer implements ApplicationRunner {
     private final AttendanceRepository attendanceRepository;
     private final NotificationRepository notificationRepository;
     private final CalendarEventRepository calendarEventRepository;
+    private final ApprovalDocumentRepository approvalDocumentRepository;
+    private final ApprovalLineRepository approvalLineRepository;
+    private final ApprovalReferenceRepository approvalReferenceRepository;
     private final BCryptPasswordEncoder passwordEncoder;
 
     @Override
@@ -243,6 +246,7 @@ public class LocalDataInitializer implements ApplicationRunner {
         seedInitialAttendance();
         seedInitialNotifications(today, nextDay);
         seedInitialCalendarEvents(todayDate);
+        seedInitialApprovals(todayDate);
 
         log.info("로컬 H2 초기 샘플 데이터 주입 완료 (테스트 계정: admin/admin, dev1/1234, dev2/1234, plan1/1234)");
     }
@@ -510,6 +514,166 @@ public class LocalDataInitializer implements ApplicationRunner {
                 .location("자리")
                 .creatorId("admin")
                 .creatorName("관리자")
+                .build());
+    }
+
+    private void seedInitialApprovals(LocalDate today) {
+        int year = today.getYear();
+        LocalDateTime now = LocalDateTime.now();
+
+        // 1. 지출결의서: dev2 기안 -> dev1(1차 승인) -> admin(2차 최종 결재 대기)
+        ApprovalDocument doc1 = approvalDocumentRepository.save(ApprovalDocument.builder()
+                .docNo(String.format("GAMZA-%d-0001", year))
+                .docType("EXPENSE")
+                .title("클라우드 테스트 서버 및 개발 장비 구매 지출결의")
+                .content("그룹웨어 2.0 성능 테스트 및 QA 환경 구축을 위한 클라우드 테스트 인스턴스(3개월) 및 USB-C 허브/케이블 구매 비용을 신청합니다.\n\n- 테스트 클라우드 크레딧: 350,000원\n- 개발용 테스트 장비 및 케이블: 130,000원\n- 합계: 480,000원 (부가세 포함)")
+                .amount(480000L)
+                .startDate(today.toString())
+                .drafterId("dev2")
+                .drafterName("이개발")
+                .drafterDept("개발팀")
+                .drafterPosition("대리")
+                .status("IN_PROGRESS")
+                .currentStep(2)
+                .totalSteps(2)
+                .createdAt(now.minusHours(5))
+                .updatedAt(now.minusHours(2))
+                .build());
+        approvalLineRepository.save(ApprovalLine.builder()
+                .documentId(doc1.getId())
+                .stepOrder(1)
+                .approverId("dev1")
+                .approverName("김개발")
+                .approverDept("개발팀")
+                .approverPosition("팀장")
+                .status("APPROVED")
+                .comment("QA 환경 구축에 꼭 필요한 지출로 확인했습니다. 1차 승인합니다.")
+                .actedAt(now.minusHours(2))
+                .build());
+        approvalLineRepository.save(ApprovalLine.builder()
+                .documentId(doc1.getId())
+                .stepOrder(2)
+                .approverId("admin")
+                .approverName("관리자")
+                .approverDept("관리팀")
+                .approverPosition("관리자")
+                .status("WAITING")
+                .build());
+        approvalReferenceRepository.save(ApprovalReference.builder()
+                .documentId(doc1.getId())
+                .referrerId("plan1")
+                .referrerName("박기획")
+                .referrerDept("기획팀")
+                .referrerPosition("대리")
+                .build());
+
+        // 2. 외근·출장신청서: plan1 기안 -> dev1(1차 결재 대기) -> admin(2차 예정)
+        ApprovalDocument doc2 = approvalDocumentRepository.save(ApprovalDocument.builder()
+                .docNo(String.format("GAMZA-%d-0002", year))
+                .docType("TRIP")
+                .title("협력사 그룹웨어 UX 리서치 및 현장 미팅 출장")
+                .content("신규 전자결재 및 대시보드 사용성 개선을 위해 판교 협력사 담당자 미팅 및 현장 인터뷰 출장을 신청합니다.\n\n- 방문처: 판교 테크노밸리 협력사 본사\n- 주요 안건: 전자결재 결재선 UX 피드백 수집 및 도입 일정 협의")
+                .amount(65000L)
+                .startDate(today.plusDays(2).toString())
+                .endDate(today.plusDays(2).toString())
+                .drafterId("plan1")
+                .drafterName("박기획")
+                .drafterDept("기획팀")
+                .drafterPosition("대리")
+                .status("PENDING")
+                .currentStep(1)
+                .totalSteps(2)
+                .createdAt(now.minusHours(3))
+                .updatedAt(now.minusHours(3))
+                .build());
+        approvalLineRepository.save(ApprovalLine.builder()
+                .documentId(doc2.getId())
+                .stepOrder(1)
+                .approverId("dev1")
+                .approverName("김개발")
+                .approverDept("개발팀")
+                .approverPosition("팀장")
+                .status("WAITING")
+                .build());
+        approvalLineRepository.save(ApprovalLine.builder()
+                .documentId(doc2.getId())
+                .stepOrder(2)
+                .approverId("admin")
+                .approverName("관리자")
+                .approverDept("관리팀")
+                .approverPosition("관리자")
+                .status("WAITING")
+                .build());
+        approvalReferenceRepository.save(ApprovalReference.builder()
+                .documentId(doc2.getId())
+                .referrerId("dev2")
+                .referrerName("이개발")
+                .referrerDept("개발팀")
+                .referrerPosition("대리")
+                .build());
+
+        // 3. 업무품의서: dev1 기안 -> admin(최종 승인 완료)
+        ApprovalDocument doc3 = approvalDocumentRepository.save(ApprovalDocument.builder()
+                .docNo(String.format("GAMZA-%d-0003", year))
+                .docType("PROPOSAL")
+                .title("감자 워크스페이스 2.0 전자결재 및 알림 통합 도입 품의")
+                .content("사내 페이퍼리스 업무 전환을 위해 지출결의서·품의서·외근신청서를 통합 관리하는 전자결재 모듈과 실시간 알림 연동을 전사 도입하고자 합니다.\n\n- 기대 효과: 결재 리드타임 단축 및 결재 이력 자동 보관")
+                .startDate(today.minusDays(2).toString())
+                .drafterId("dev1")
+                .drafterName("김개발")
+                .drafterDept("개발팀")
+                .drafterPosition("팀장")
+                .status("APPROVED")
+                .currentStep(1)
+                .totalSteps(1)
+                .createdAt(now.minusDays(2))
+                .updatedAt(now.minusDays(1))
+                .completedAt(now.minusDays(1))
+                .build());
+        approvalLineRepository.save(ApprovalLine.builder()
+                .documentId(doc3.getId())
+                .stepOrder(1)
+                .approverId("admin")
+                .approverName("관리자")
+                .approverDept("관리팀")
+                .approverPosition("관리자")
+                .status("APPROVED")
+                .comment("좋은 제안입니다. 일정에 맞춰 전사 배포 진행해 주세요.")
+                .actedAt(now.minusDays(1))
+                .build());
+        approvalReferenceRepository.save(ApprovalReference.builder()
+                .documentId(doc3.getId())
+                .referrerId("dev2")
+                .referrerName("이개발")
+                .referrerDept("개발팀")
+                .referrerPosition("대리")
+                .build());
+        approvalReferenceRepository.save(ApprovalReference.builder()
+                .documentId(doc3.getId())
+                .referrerId("plan1")
+                .referrerName("박기획")
+                .referrerDept("기획팀")
+                .referrerPosition("대리")
+                .build());
+
+        // 결재 대기 알림도 초기 1건씩 생성
+        notificationRepository.save(Notification.builder()
+                .recipientId("admin")
+                .type("APPROVAL")
+                .title("결재 차례가 되었습니다 (2차)")
+                .message("[지출결의서] 클라우드 테스트 서버 및 개발 장비 구매 지출결의 (이개발 기안)")
+                .link("/approvals?doc=" + doc1.getId())
+                .isRead(false)
+                .createdAt(now.minusHours(2))
+                .build());
+        notificationRepository.save(Notification.builder()
+                .recipientId("dev1")
+                .type("APPROVAL")
+                .title("새 결재 요청이 도착했습니다")
+                .message("[외근·출장신청서] 협력사 그룹웨어 UX 리서치 및 현장 미팅 출장 (박기획 기안)")
+                .link("/approvals?doc=" + doc2.getId())
+                .isRead(false)
+                .createdAt(now.minusHours(3))
                 .build());
     }
 

@@ -40,6 +40,20 @@ export async function uploadProjectFiles(
   return Array.isArray(res.data?.data) ? res.data.data : [];
 }
 
+export async function uploadApprovalFiles(
+  documentId: number,
+  files: File[],
+): Promise<UploadedFileItem[]> {
+  const formData = new FormData();
+  files.forEach((file) => formData.append('files', file));
+  const res = await apiClient.post<{ data: UploadedFileItem[] }>(
+    `/api/files/approval/${documentId}`,
+    formData,
+    { headers: { 'Content-Type': 'multipart/form-data' } },
+  );
+  return Array.isArray(res.data?.data) ? res.data.data : [];
+}
+
 /** 사원 프로필 사진 업로드 (관리자 전용) */
 export async function uploadMemberProfileImage(userId: string, file: File): Promise<User> {
   const formData = new FormData();
