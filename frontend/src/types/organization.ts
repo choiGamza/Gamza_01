@@ -18,8 +18,15 @@ export interface MemberRegisterPayload {
   email?: string;
 }
 
-/** 회원 부서/직급 수정 요청 DTO (백엔드 MemberRoleUpdateRequest와 매칭) */
+/** 회원 정보 수정 요청 DTO (백엔드 MemberRoleUpdateRequest와 매칭) */
 export interface MemberRoleUpdatePayload {
   department: string;
   position: string;
+  userName?: string;
+  sex?: string;
+  registernum?: string;
+  phonenum?: string;
+  address?: string;
+  email?: string;
+  userPw?: string;
 }

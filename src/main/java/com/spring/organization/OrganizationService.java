@@ -7,6 +7,7 @@ import com.spring.domain.repository.MemberRepository;
 import com.spring.global.error.BusinessException;
 import com.spring.global.error.ErrorCode;
 import com.spring.organization.dto.MemberRegisterRequest;
+import com.spring.organization.dto.MemberRoleUpdateRequest;
 import com.spring.organization.dto.MyProfileUpdateRequest;
 import com.spring.vo.DepartmentVO;
 import com.spring.vo.UserVO;
@@ -108,15 +109,44 @@ public class OrganizationService {
 
     @Transactional
     public void updateMemberRole(String userId, String newDepartment, String newPosition) {
-        if (isBlank(userId) || isBlank(newDepartment) || isBlank(newPosition)) {
+        updateMember(userId, new MemberRoleUpdateRequest(
+                newDepartment, newPosition, null, null, null, null, null, null, null
+        ));
+    }
+
+    @Transactional
+    public UserVO updateMember(String userId, MemberRoleUpdateRequest req) {
+        if (isBlank(userId) || req == null || isBlank(req.department()) || isBlank(req.position())) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "사용자 ID, 부서, 직급을 모두 입력해 주세요.");
         }
+        if (req.userName() != null && req.userName().isBlank()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "이름을 입력해 주세요.");
+        }
+        String encodedPw = null;
+        if (req.userPw() != null && !req.userPw().isBlank()) {
+            String rawPw = req.userPw().trim();
+            if (rawPw.length() < 4) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "비밀번호는 4자 이상 입력해 주세요.");
+            }
+            encodedPw = passwordEncoder.encode(rawPw);
+        }
+
         Member existing = memberRepository.findByUserIdAndDeleteFlag(userId.trim(), 0)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "존재하지 않는 사용자입니다."));
 
         String oldDept = existing.getDepartment();
-        String targetDept = newDepartment.trim();
-        existing.changeRole(targetDept, newPosition.trim());
+        String targetDept = req.department().trim();
+        existing.updateByAdmin(
+                req.userName(),
+                targetDept,
+                req.position().trim(),
+                req.sex(),
+                req.registernum(),
+                req.phonenum(),
+                req.address(),
+                req.email(),
+                encodedPw
+        );
 
         if (oldDept == null || !oldDept.equals(targetDept)) {
             if (!isBlank(oldDept)) {
@@ -124,6 +154,8 @@ public class OrganizationService {
             }
             departmentRepository.findById(targetDept).ifPresent(Department::incrementCount);
         }
+
+        return existing.toVO(false);
     }
 
     @Transactional
@@ -151,20 +183,22 @@ public class OrganizationService {
         Member member = memberRepository.findByUserIdAndDeleteFlag(sessionUser.getUserId(), 0)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "존재하지 않는 사용자입니다."));
 
-        String encodedPw = (req != null && !isBlank(req.userPw()))
-                ? passwordEncoder.encode(req.userPw())
-                : null;
+        String encodedPw = null;
+        if (req != null && !isBlank(req.userPw())) {
+            String rawPw = req.userPw().trim();
+            if (rawPw.length() < 4) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "비밀번호는 4자 이상 입력해 주세요.");
+            }
+            encodedPw = passwordEncoder.encode(rawPw);
+        }
         String phonenum = req != null ? req.phonenum() : member.getPhonenum();
         String address = req != null ? req.address() : member.getAddress();
         String email = req != null ? req.email() : member.getEmail();
 
         member.updateProfile(encodedPw, phonenum, address, email);
 
-        sessionUser.setPhonenum(phonenum);
-        sessionUser.setAddress(address);
-        sessionUser.setEmail(email);
-        sessionUser.setUserPw(null);
-        return sessionUser;
+        UserVO updated = member.toVO(false);
+        return updated;
     }
 
     private boolean isBlank(String value) {

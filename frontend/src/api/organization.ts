@@ -41,12 +41,16 @@ export async function registerMember(payload: MemberRegisterPayload): Promise<vo
   await apiClient.post('/api/admin/members', payload);
 }
 
-/** 직원 부서/직급 변경 (관리자 전용) */
+/** 직원 정보 수정 (부서/직급 + 개인정보, 관리자 전용) */
 export async function updateMemberRole(
   userId: string,
   payload: MemberRoleUpdatePayload,
-): Promise<void> {
-  await apiClient.put(`/api/admin/members/${encodeURIComponent(userId)}`, payload);
+): Promise<User | null> {
+  const res = await apiClient.put<{ data?: User }>(
+    `/api/admin/members/${encodeURIComponent(userId)}`,
+    payload,
+  );
+  return res.data?.data ?? null;
 }
 
 /** 직원 삭제/비활성화 (관리자 전용) */
@@ -76,6 +80,12 @@ export function getMemberAvatarUrl(
 ): string {
   if (!member?.userId) {
     return '/resources/profileimg/human.png';
+  }
+  if (
+    member.profileimg &&
+    (member.profileimg.startsWith('/') || member.profileimg.startsWith('http'))
+  ) {
+    return member.profileimg;
   }
   const known = KNOWN_SIMPSON_AVATARS[member.userId];
   if (known) {

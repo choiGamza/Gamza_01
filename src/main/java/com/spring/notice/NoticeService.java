@@ -4,13 +4,15 @@ import com.spring.domain.entity.Notice;
 import com.spring.domain.entity.NoticeReply;
 import com.spring.domain.repository.NoticeReplyRepository;
 import com.spring.domain.repository.NoticeRepository;
+import com.spring.file.service.FileStorageService;
 import com.spring.global.error.BusinessException;
 import com.spring.global.error.ErrorCode;
 import com.spring.notice.dto.NoticeSaveRequest;
+import com.spring.notification.service.NotificationService;
 import com.spring.vo.NoticeReplyVO;
 import com.spring.vo.NoticeVO;
 import com.spring.vo.UserVO;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -22,7 +24,6 @@ import java.util.List;
 import java.util.Map;
 
 @Service
-@RequiredArgsConstructor
 public class NoticeService {
 
     private static final int DEFAULT_PAGE_SIZE = 10;
@@ -30,6 +31,24 @@ public class NoticeService {
 
     private final NoticeRepository noticeRepository;
     private final NoticeReplyRepository noticeReplyRepository;
+    private final NotificationService notificationService;
+    private final FileStorageService fileStorageService;
+
+    public NoticeService(NoticeRepository noticeRepository,
+                         NoticeReplyRepository noticeReplyRepository) {
+        this(noticeRepository, noticeReplyRepository, null, null);
+    }
+
+    @Autowired
+    public NoticeService(NoticeRepository noticeRepository,
+                         NoticeReplyRepository noticeReplyRepository,
+                         NotificationService notificationService,
+                         FileStorageService fileStorageService) {
+        this.noticeRepository = noticeRepository;
+        this.noticeReplyRepository = noticeReplyRepository;
+        this.notificationService = notificationService;
+        this.fileStorageService = fileStorageService;
+    }
 
     @Transactional(readOnly = true)
     public Map<String, Object> notice() {
@@ -105,6 +124,17 @@ public class NoticeService {
                 .content(req.content().trim())
                 .important(important)
                 .build());
+
+        if (notificationService != null && "true".equals(important)) {
+            notificationService.notifyAllActiveMembers(
+                    author,
+                    NotificationService.TYPE_NOTICE,
+                    "새 중요 공지사항",
+                    "[" + saved.getTitle() + "] 중요 공지가 등록되었습니다.",
+                    "/notice"
+            );
+        }
+
         return saved.toVO();
     }
 
@@ -124,6 +154,9 @@ public class NoticeService {
         verifyOwnerOrAdmin(existing.getName(), loginUser);
 
         noticeReplyRepository.deleteByBid(bid);
+        if (fileStorageService != null) {
+            fileStorageService.deleteAllByTarget(FileStorageService.TARGET_NOTICE, String.valueOf(bid));
+        }
         noticeRepository.delete(existing);
     }
 
@@ -132,14 +165,31 @@ public class NoticeService {
         if (replyContent == null || replyContent.isBlank()) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "댓글 내용을 입력해 주세요.");
         }
-        if (!noticeRepository.existsById(bid)) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "존재하지 않는 게시글입니다.");
-        }
+        Notice targetNotice = noticeRepository.findById(bid)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "존재하지 않는 게시글입니다."));
+
+        String replyAuthor = resolveAuthor(loginUser);
         NoticeReply saved = noticeReplyRepository.save(NoticeReply.builder()
                 .bid(bid)
-                .replyid(resolveAuthor(loginUser))
+                .replyid(replyAuthor)
                 .replycontent(replyContent.trim())
                 .build());
+
+        if (notificationService != null
+                && targetNotice.getName() != null
+                && !targetNotice.getName().equals(replyAuthor)) {
+            String displayName = (loginUser != null && loginUser.getUserName() != null && !loginUser.getUserName().isBlank())
+                    ? loginUser.getUserName()
+                    : replyAuthor;
+            notificationService.notifyUser(
+                    targetNotice.getName(),
+                    NotificationService.TYPE_REPLY,
+                    "내 게시글에 새 댓글",
+                    displayName + "님이 '" + targetNotice.getTitle() + "' 글에 댓글을 남겼습니다.",
+                    "/notice"
+            );
+        }
+
         return saved.toVO();
     }
 

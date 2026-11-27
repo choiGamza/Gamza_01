@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { X } from 'lucide-react';
 import { getUserAvatarUrl, updateMyProfileApi } from '@/api/auth';
 import { extractErrorMessage } from '@/api/client';
@@ -18,15 +18,30 @@ export function ProfileModal({ open, onClose }: ProfileModalProps) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
+  // 모달이 열리거나 로그인 사용자 정보가 갱신될 때마다 최신 개인정보로 폼 동기화
+  useEffect(() => {
+    if (open && user) {
+      setUserPw('');
+      setPhonenum(user.phonenum ?? '');
+      setAddress(user.address ?? '');
+      setEmail(user.email ?? '');
+      setError('');
+    }
+  }, [open, user]);
+
   if (!open || !user) return null;
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
+    if (userPw.trim() && userPw.trim().length < 4) {
+      setError('새 비밀번호는 4자 이상 입력해 주세요.');
+      return;
+    }
     setSubmitting(true);
     try {
       await updateMyProfileApi({
-        userPw,
+        userPw: userPw.trim(),
         phonenum: phonenum.trim(),
         address: address.trim(),
         email: email.trim(),
@@ -43,8 +58,14 @@ export function ProfileModal({ open, onClose }: ProfileModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[2px]">
-      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[2px]"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
           <h3 className="text-base font-bold text-slate-900">내 정보 변경</h3>
           <button
@@ -75,6 +96,9 @@ export function ProfileModal({ open, onClose }: ProfileModalProps) {
                 <div className="mt-0.5 text-xs text-slate-500">
                   {user.department || '-'} · {user.position || '-'}
                 </div>
+                <div className="mt-1 text-[11px] text-slate-400">
+                  프로필 사진은 관리자(회원 관리)만 변경할 수 있습니다.
+                </div>
               </div>
             </div>
 
@@ -86,7 +110,7 @@ export function ProfileModal({ open, onClose }: ProfileModalProps) {
 
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                새 비밀번호 (변경 시에만 입력)
+                새 비밀번호 (변경 시에만 입력, 4자 이상)
               </label>
               <input
                 type="password"
@@ -103,6 +127,7 @@ export function ProfileModal({ open, onClose }: ProfileModalProps) {
                 type="text"
                 value={phonenum}
                 onChange={(e) => setPhonenum(e.target.value)}
+                placeholder="010-1234-5678"
                 className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-indigo-500 focus:ring-3 focus:ring-indigo-500/15 focus:outline-none"
               />
             </div>
@@ -113,6 +138,7 @@ export function ProfileModal({ open, onClose }: ProfileModalProps) {
                 type="text"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
+                placeholder="서울시 강남구..."
                 className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-indigo-500 focus:ring-3 focus:ring-indigo-500/15 focus:outline-none"
               />
             </div>
@@ -123,6 +149,7 @@ export function ProfileModal({ open, onClose }: ProfileModalProps) {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                placeholder="example@gamza.co.kr"
                 className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-indigo-500 focus:ring-3 focus:ring-indigo-500/15 focus:outline-none"
               />
             </div>

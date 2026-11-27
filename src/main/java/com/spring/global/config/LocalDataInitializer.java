@@ -39,6 +39,8 @@ public class LocalDataInitializer implements ApplicationRunner {
     private final ChatRoomMemberRepository chatRoomMemberRepository;
     private final ChatMessageRepository chatMessageRepository;
     private final AttendanceRepository attendanceRepository;
+    private final NotificationRepository notificationRepository;
+    private final CalendarEventRepository calendarEventRepository;
     private final BCryptPasswordEncoder passwordEncoder;
 
     @Override
@@ -122,8 +124,9 @@ public class LocalDataInitializer implements ApplicationRunner {
                 .important("false")
                 .build());
 
-        String today = LocalDate.now().toString();
-        String nextDay = LocalDate.now().plusDays(1).toString();
+        LocalDate todayDate = LocalDate.now();
+        String today = todayDate.toString();
+        String nextDay = todayDate.plusDays(1).toString();
         holidayRepository.save(Holiday.builder()
                 .userId("dev2")
                 .name("이코딩")
@@ -134,6 +137,19 @@ public class LocalDataInitializer implements ApplicationRunner {
                 .endday(nextDay)
                 .content("개인 사정으로 연차 신청합니다.")
                 .result("대기")
+                .build());
+
+        String planHolidayDay = todayDate.plusDays(3).toString();
+        holidayRepository.save(Holiday.builder()
+                .userId("plan1")
+                .name("박기획")
+                .department("기획팀")
+                .position("대리")
+                .holidaytype("반차")
+                .startday(planHolidayDay)
+                .endday(planHolidayDay)
+                .content("오후 개인 일정으로 반차 사용합니다.")
+                .result("승인")
                 .build());
 
         personalTaskRepository.save(PersonalTask.builder()
@@ -225,6 +241,8 @@ public class LocalDataInitializer implements ApplicationRunner {
 
         seedInitialChatRooms();
         seedInitialAttendance();
+        seedInitialNotifications(today, nextDay);
+        seedInitialCalendarEvents(todayDate);
 
         log.info("로컬 H2 초기 샘플 데이터 주입 완료 (테스트 계정: admin/admin, dev1/1234, dev2/1234, plan1/1234)");
     }
@@ -361,6 +379,137 @@ public class LocalDataInitializer implements ApplicationRunner {
                 .workMinutes(0)
                 .status("LATE")
                 .memo("교통 정체로 지연 출근")
+                .build());
+    }
+
+    private void seedInitialNotifications(String today, String nextDay) {
+        LocalDateTime now = LocalDateTime.now();
+
+        notificationRepository.save(Notification.builder()
+                .recipientId("admin")
+                .type("HOLIDAY")
+                .title("새 휴가 결재 요청")
+                .message("이코딩님이 연차 (" + today + " ~ " + nextDay + ") 휴가를 신청했습니다.")
+                .link("/adminHoliday")
+                .isRead(false)
+                .createdAt(now.minusMinutes(12))
+                .build());
+
+        notificationRepository.save(Notification.builder()
+                .recipientId("admin")
+                .type("SYSTEM")
+                .title("실시간 알림 센터 오픈")
+                .message("휴가 결재, 댓글, 중요 공지, 프로젝트 배정 시 실시간으로 알림을 받을 수 있습니다.")
+                .link("/home")
+                .isRead(false)
+                .createdAt(now.minusMinutes(45))
+                .build());
+
+        for (String uid : List.of("dev1", "dev2", "plan1")) {
+            notificationRepository.save(Notification.builder()
+                    .recipientId(uid)
+                    .type("NOTICE")
+                    .title("새 중요 공지사항")
+                    .message("[[공지] Gamza WorkSpace Spring Boot 3 업그레이드 안내] 중요 공지가 등록되었습니다.")
+                    .link("/notice")
+                    .isRead(false)
+                    .createdAt(now.minusMinutes(30))
+                    .build());
+        }
+
+        notificationRepository.save(Notification.builder()
+                .recipientId("dev1")
+                .type("PROJECT")
+                .title("새 팀 프로젝트 배정")
+                .message("관리자님이 '그룹웨어 2.0 리뉴얼' 프로젝트에 참여 멤버로 배정했습니다.")
+                .link("/userTeamSchedule")
+                .isRead(false)
+                .createdAt(now.minusHours(2))
+                .build());
+    }
+
+    private void seedInitialCalendarEvents(LocalDate today) {
+        calendarEventRepository.save(CalendarEvent.builder()
+                .title("감자 코딩국 전사 타운홀 미팅")
+                .description("분기 성과 공유, 그룹웨어 2.0 신규 기능 시연 및 Q&A 세션이 진행됩니다.")
+                .scope("COMPANY")
+                .department("")
+                .category("EVENT")
+                .color("indigo")
+                .startDate(today.plusDays(2))
+                .endDate(today.plusDays(2))
+                .startTime("14:00")
+                .endTime("15:30")
+                .allDay(false)
+                .location("본사 3층 대회의실")
+                .creatorId("admin")
+                .creatorName("관리자")
+                .build());
+
+        calendarEventRepository.save(CalendarEvent.builder()
+                .title("개발팀 주간 스프린트 리뷰 & 데모")
+                .description("공유 캘린더·실시간 알림 센터 구현 결과 시연 및 다음 스프린트 백로그 점검")
+                .scope("DEPARTMENT")
+                .department("개발팀")
+                .category("MEETING")
+                .color("emerald")
+                .startDate(today)
+                .endDate(today)
+                .startTime("10:30")
+                .endTime("11:30")
+                .allDay(false)
+                .location("개발팀 회의실 A")
+                .creatorId("dev1")
+                .creatorName("김개발")
+                .build());
+
+        calendarEventRepository.save(CalendarEvent.builder()
+                .title("그룹웨어 2.0 정식 릴리즈 마감")
+                .description("운영 DB 마이그레이션 최종 리허설 및 배포 체크리스트 확정")
+                .scope("COMPANY")
+                .department("")
+                .category("DEADLINE")
+                .color("rose")
+                .startDate(today.plusDays(5))
+                .endDate(today.plusDays(6))
+                .allDay(true)
+                .location("전사")
+                .creatorId("admin")
+                .creatorName("관리자")
+                .build());
+
+        calendarEventRepository.save(CalendarEvent.builder()
+                .title("기획팀 신규 기능 UX 워크숍")
+                .description("전자결재 및 문서함 UX 와이어프레임 리뷰")
+                .scope("DEPARTMENT")
+                .department("기획팀")
+                .category("MEETING")
+                .color("violet")
+                .startDate(today.plusDays(1))
+                .endDate(today.plusDays(1))
+                .startTime("15:00")
+                .endTime("16:30")
+                .allDay(false)
+                .location("2층 크리에이티브 라운지")
+                .creatorId("plan1")
+                .creatorName("박기획")
+                .build());
+
+        calendarEventRepository.save(CalendarEvent.builder()
+                .title("주간 운영 지표 점검 (개인 메모)")
+                .description("부서별 근태 현황 및 미결재 휴가 건 정리")
+                .scope("PERSONAL")
+                .department("")
+                .category("PERSONAL")
+                .color("sky")
+                .startDate(today)
+                .endDate(today)
+                .startTime("16:00")
+                .endTime("17:00")
+                .allDay(false)
+                .location("자리")
+                .creatorId("admin")
+                .creatorName("관리자")
                 .build());
     }
 

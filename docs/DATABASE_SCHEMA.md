@@ -1,7 +1,7 @@
 # 🗄️ Gamza WorkSpace 데이터베이스 스키마 명세서
 
 > **기준**: Spring Boot 3.3.6 + Spring Data JPA (Hibernate) / MySQL 8.0 (`utf8mb4`) · 로컬 H2 (`MODE=MySQL`)  
-> **엔티티 경로**: `src/main/java/com/spring/domain/entity/` (총 **14개 테이블**)
+> **엔티티 경로**: `src/main/java/com/spring/domain/entity/` (총 **17개 테이블**)
 
 ---
 
@@ -26,7 +26,7 @@
        username: YOUR_DB_USER
        password: YOUR_DB_PASSWORD
    ```
-3. Spring Boot를 실행하면 Hibernate가 아래 **14개 테이블과 누락된 컬럼을 자동 생성(`update`)** 합니다.
+3. Spring Boot를 실행하면 Hibernate가 아래 **17개 테이블과 누락된 컬럼을 자동 생성(`update`)** 합니다.
 4. 직접 테이블을 수동 생성하거나 운영 환경에서 `ddl-auto: validate`로 전환하려면 문서 하단의 **[5. MySQL 8.0 전체 DDL 스크립트](#5-mysql-80-전체-ddl-스크립트)**를 그대로 실행하세요.
 
 > **⚠️ 주의 (최초 MySQL 기동 시 관리자 계정)**  
@@ -35,24 +35,27 @@
 
 ---
 
-## 2. 전체 테이블 목록 (14개)
+## 2. 전체 테이블 목록 (17개)
 
 | # | 도메인 | 테이블명 | JPA Entity | 설명 |
 | :-: | --- | --- | --- | --- |
 | 1 | 조직/회원 | `department` | `Department` | 사내 부서 및 소속 인원 수 |
 | 2 | 조직/회원 | `` `user` `` | `Member` | 직원 계정 및 프로필 정보 (Soft Delete) |
 | 3 | 근태 | `attendance` | `Attendance` | 직원 일일 출퇴근·근무시간·지각/조퇴·메모 🆕 |
-| 4 | 게시판 | `notice` | `Notice` | 공지사항 및 사내 자유게시판 게시글 |
-| 5 | 게시판 | `noticereply` | `NoticeReply` | 게시글 댓글 |
-| 6 | 휴가 | `holiday` | `Holiday` | 직원 휴가 신청 및 결재 상태 |
-| 7 | 개인업무 | `task` | `PersonalTask` | 개인 스티커 메모 (위치·크기·색상·zIndex 포함) |
-| 8 | 팀 프로젝트 | `projectmember` | `ProjectMember` | 프로젝트 메타 정보·참여자·진행률 |
-| 9 | 팀 프로젝트 | `projecttask` | `ProjectTask` | 프로젝트 내 업무 대분류 |
-| 10 | 팀 프로젝트 | `projecttaskdetail` | `ProjectTaskDetail` | 업무 대분류 하위의 세부 체크리스트 |
-| 11 | 팀 프로젝트 | `projectfile` | `ProjectFile` | 프로젝트 첨부파일 메타 정보 |
-| 12 | 메신저 | `chat_room` | `ChatRoom` | 멀티 채팅방 (전사/부서/1:1 DM/그룹) |
-| 13 | 메신저 | `chat_room_member` | `ChatRoomMember` | 채팅방 참여 멤버 매핑 |
-| 14 | 메신저 | `chat_message` | `ChatMessageEntity` | 채팅방 실시간 메시지 · 업무 스티커 · 시스템 안내 |
+| 4 | 알림 | `notification` | `Notification` | 실시간 알림 센터 (공지·댓글·휴가·프로젝트·캘린더 알림) 🆕 |
+| 5 | 캘린더 | `calendar_event` | `CalendarEvent` | 전사·부서·개인 공유 캘린더 일정 🆕 |
+| 6 | 파일/이미지 | `uploaded_file` | `UploadedFile` | 게시글·프로젝트 첨부파일 및 사원 프로필 이미지 메타데이터 🆕 |
+| 7 | 게시판 | `notice` | `Notice` | 공지사항 및 사내 자유게시판 게시글 |
+| 8 | 게시판 | `noticereply` | `NoticeReply` | 게시글 댓글 |
+| 9 | 휴가 | `holiday` | `Holiday` | 직원 휴가 신청 및 결재 상태 |
+| 10 | 개인업무 | `task` | `PersonalTask` | 개인 스티커 메모 (위치·크기·색상·zIndex 포함) |
+| 11 | 팀 프로젝트 | `projectmember` | `ProjectMember` | 프로젝트 메타 정보·참여자·진행률 |
+| 12 | 팀 프로젝트 | `projecttask` | `ProjectTask` | 프로젝트 내 업무 대분류 |
+| 13 | 팀 프로젝트 | `projecttaskdetail` | `ProjectTaskDetail` | 업무 대분류 하위의 세부 체크리스트 |
+| 14 | 팀 프로젝트 | `projectfile` | `ProjectFile` | 프로젝트 첨부파일 메타 정보 (레거시 호환) |
+| 15 | 메신저 | `chat_room` | `ChatRoom` | 멀티 채팅방 (전사/부서/1:1 DM/그룹) |
+| 16 | 메신저 | `chat_room_member` | `ChatRoomMember` | 채팅방 참여 멤버 매핑 |
+| 17 | 메신저 | `chat_message` | `ChatMessageEntity` | 채팅방 실시간 메시지 · 업무 스티커 · 시스템 안내 |
 
 ---
 
@@ -62,6 +65,9 @@
 erDiagram
     department ||--o{ user : "department"
     user ||--o{ attendance : "user_id"
+    user ||--o{ notification : "recipient_id"
+    user ||--o{ calendar_event : "creator_id"
+    user ||--o{ uploaded_file : "uploader_id"
     user ||--o{ notice : "name = user_id"
     notice ||--o{ noticereply : "bid"
     user ||--o{ holiday : "id = user_id"
@@ -133,7 +139,70 @@ erDiagram
 
 ---
 
-### 4-4. `notice` (공지사항 및 게시판)
+### 4-4. `notification` (실시간 알림 센터) 🆕
+* Entity: `com.spring.domain.entity.Notification`
+* 인덱스: `idx_notification_recipient_created (recipient_id, created_at)`
+
+| 컬럼명 | MySQL 타입 | NULL | 키 / 제약 | 기본값 | Java 필드 | 설명 |
+| --- | --- | :-: | --- | --- | --- | --- |
+| `id` | `BIGINT` | NO | **PK**, `AUTO_INCREMENT` | - | `id` | 알림 일련번호 |
+| `recipient_id` | `VARCHAR(50)` | NO | **INDEX** (`idx_notification_recipient_created`) | - | `recipientId` | 수신자 `user_id` |
+| `type` | `VARCHAR(30)` | NO | - | `'SYSTEM'` | `type` | 알림 유형 (`NOTICE`, `REPLY`, `HOLIDAY`, `PROJECT`, `CALENDAR`, `SYSTEM`) |
+| `title` | `VARCHAR(120)` | NO | - | - | `title` | 알림 제목 |
+| `message` | `VARCHAR(400)` | NO | - | - | `message` | 알림 상세 메시지 |
+| `link` | `VARCHAR(200)` | YES | - | `NULL` | `link` | 클릭 시 이동할 프론트 경로 (`/notice`, `/adminHoliday` 등) |
+| `is_read` | `BIT(1)` / `TINYINT(1)` | NO | - | `0` | `isRead` | 읽음 여부 (`false`/`0`: 미확인, `true`/`1`: 읽음) |
+| `created_at` | `DATETIME(6)` | NO | **INDEX** | `NOW()` | `createdAt` | 발생 일시 |
+
+---
+
+### 4-5. `calendar_event` (공유 캘린더 일정) 🆕
+* Entity: `com.spring.domain.entity.CalendarEvent`
+* 인덱스: `idx_calendar_date_range (start_date, end_date)`, `idx_calendar_scope_dept (scope, department)`
+
+| 컬럼명 | MySQL 타입 | NULL | 키 / 제약 | 기본값 | Java 필드 | 설명 |
+| --- | --- | :-: | --- | --- | --- | --- |
+| `id` | `BIGINT` | NO | **PK**, `AUTO_INCREMENT` | - | `id` | 일정 일련번호 |
+| `title` | `VARCHAR(120)` | NO | - | - | `title` | 일정 제목 |
+| `description` | `TEXT` | YES | - | `NULL` | `description` | 상세 설명/메모 |
+| `scope` | `VARCHAR(20)` | NO | **INDEX** | `'DEPARTMENT'` | `scope` | 공개 범위 (`COMPANY`, `DEPARTMENT`, `PERSONAL`) |
+| `department` | `VARCHAR(50)` | YES | **INDEX** | `NULL` | `department` | 부서 일정 시 대상 부서명 |
+| `category` | `VARCHAR(30)` | NO | - | `'MEETING'` | `category` | 카테고리 (`MEETING`, `EVENT`, `DEADLINE`, `PERSONAL`, `ETC`) |
+| `color` | `VARCHAR(20)` | NO | - | `'indigo'` | `color` | UI 색상 (`indigo`, `emerald`, `amber`, `rose`, `violet`, `sky`) |
+| `start_date` | `DATE` | NO | **INDEX** | - | `startDate` | 시작일 (`YYYY-MM-DD`) |
+| `end_date` | `DATE` | NO | **INDEX** | - | `endDate` | 종료일 (`YYYY-MM-DD`) |
+| `start_time` | `VARCHAR(5)` | YES | - | `NULL` | `startTime` | 시작 시간 (`HH:mm`, 종일이면 NULL) |
+| `end_time` | `VARCHAR(5)` | YES | - | `NULL` | `endTime` | 종료 시간 (`HH:mm`, 종일이면 NULL) |
+| `all_day` | `BIT(1)` / `TINYINT(1)` | NO | - | `0` | `allDay` | 종일 일정 여부 |
+| `location` | `VARCHAR(120)` | YES | - | `NULL` | `location` | 회의실 / 장소 |
+| `creator_id` | `VARCHAR(50)` | NO | - | - | `creatorId` | 작성자 `user_id` |
+| `creator_name` | `VARCHAR(50)` | NO | - | - | `creatorName` | 작성자 이름 |
+| `created_at` | `DATETIME(6)` | NO | - | `NOW()` | `createdAt` | 생성 일시 |
+| `updated_at` | `DATETIME(6)` | NO | - | `NOW()` | `updatedAt` | 수정 일시 |
+
+---
+
+### 4-5-1. `uploaded_file` (통합 첨부파일 & 이미지) 🆕
+* Entity: `com.spring.domain.entity.UploadedFile`
+* 인덱스: `idx_uploaded_file_target (target_type, target_id)`
+* 실제 바이너리는 `file.upload-dir` (`./uploads`) 경로에 UUID 파일명으로 안전하게 저장됩니다.
+
+| 컬럼명 | MySQL 타입 | NULL | 키 / 제약 | 기본값 | Java 필드 | 설명 |
+| --- | --- | :-: | --- | --- | --- | --- |
+| `id` | `BIGINT` | NO | **PK**, `AUTO_INCREMENT` | - | `id` | 파일 일련번호 |
+| `target_type` | `VARCHAR(30)` | NO | **INDEX** | - | `targetType` | 첨부 대상 (`NOTICE`, `PROJECT`, `PROFILE`) |
+| `target_id` | `VARCHAR(60)` | NO | **INDEX** | - | `targetId` | 대상 ID (게시글 `bid`, 프로젝트 `number`, 직원 `user_id`) |
+| `original_name` | `VARCHAR(255)` | NO | - | - | `originalName` | 원본 파일명 |
+| `stored_name` | `VARCHAR(255)` | NO | **UNIQUE** | - | `storedName` | 디스크 저장 UUID 파일명 |
+| `content_type` | `VARCHAR(120)` | NO | - | `'application/octet-stream'` | `contentType` | MIME 타입 (`image/png`, `application/pdf` 등) |
+| `file_size` | `BIGINT` | NO | - | `0` | `fileSize` | 파일 크기 (bytes) |
+| `uploader_id` | `VARCHAR(50)` | NO | - | - | `uploaderId` | 업로더 `user_id` |
+| `uploader_name` | `VARCHAR(50)` | NO | - | - | `uploaderName` | 업로더 이름 |
+| `created_at` | `DATETIME(6)` | NO | - | `NOW()` | `createdAt` | 업로드 일시 |
+
+---
+
+### 4-6. `notice` (공지사항 및 게시판)
 * Entity: `com.spring.domain.entity.Notice`
 
 | 컬럼명 | MySQL 타입 | NULL | 키 / 제약 | 기본값 | Java 필드 | 설명 |
@@ -148,7 +217,7 @@ erDiagram
 
 ---
 
-### 4-5. `noticereply` (게시글 댓글)
+### 4-6. `noticereply` (게시글 댓글)
 * Entity: `com.spring.domain.entity.NoticeReply`
 * 인덱스: `idx_noticereply_bid (bid)`
 
@@ -161,7 +230,7 @@ erDiagram
 
 ---
 
-### 4-6. `holiday` (휴가 신청 및 결재)
+### 4-7. `holiday` (휴가 신청 및 결재)
 * Entity: `com.spring.domain.entity.Holiday`
 
 | 컬럼명 | MySQL 타입 | NULL | 키 / 제약 | 기본값 | Java 필드 | 설명 |
@@ -179,7 +248,7 @@ erDiagram
 
 ---
 
-### 4-7. `task` (개인 업무 / 스티커 메모 보드)
+### 4-8. `task` (개인 업무 / 스티커 메모 보드)
 * Entity: `com.spring.domain.entity.PersonalTask`
 * ⚠️ 기존 `task` 테이블에 스티커 메모 보드용 컬럼 6개(`color`, `pos_x`, `pos_y`, `width`, `height`, `z_index`)가 추가되었습니다.
 
@@ -198,7 +267,7 @@ erDiagram
 
 ---
 
-### 4-8. `projectmember` (팀 프로젝트 & 참여자)
+### 4-9. `projectmember` (팀 프로젝트 & 참여자)
 * Entity: `com.spring.domain.entity.ProjectMember`
 * ⚠️ `number`, `date` 컬럼은 예약어 충돌 방지를 위해 백틱(`` `number` ``, `` `date` ``) 사용
 
@@ -216,7 +285,7 @@ erDiagram
 
 ---
 
-### 4-9. `projecttask` (팀 프로젝트 업무 대분류)
+### 4-10. `projecttask` (팀 프로젝트 업무 대분류)
 * Entity: `com.spring.domain.entity.ProjectTask`
 
 | 컬럼명 | MySQL 타입 | NULL | 키 / 제약 | 기본값 | Java 필드 | 설명 |
@@ -227,7 +296,7 @@ erDiagram
 
 ---
 
-### 4-10. `projecttaskdetail` (팀 프로젝트 세부 업무 체크리스트)
+### 4-11. `projecttaskdetail` (팀 프로젝트 세부 업무 체크리스트)
 * Entity: `com.spring.domain.entity.ProjectTaskDetail`
 
 | 컬럼명 | MySQL 타입 | NULL | 키 / 제약 | 기본값 | Java 필드 | 설명 |
@@ -240,7 +309,7 @@ erDiagram
 
 ---
 
-### 4-11. `projectfile` (팀 프로젝트 첨부파일)
+### 4-12. `projectfile` (팀 프로젝트 첨부파일)
 * Entity: `com.spring.domain.entity.ProjectFile`
 
 | 컬럼명 | MySQL 타입 | NULL | 키 / 제약 | 기본값 | Java 필드 | 설명 |
@@ -252,7 +321,7 @@ erDiagram
 
 ---
 
-### 4-12. `chat_room` (멀티 채팅방) 🆕
+### 4-13. `chat_room` (멀티 채팅방) 🆕
 * Entity: `com.spring.domain.entity.ChatRoom`
 
 | 컬럼명 | MySQL 타입 | NULL | 키 / 제약 | 기본값 | Java 필드 | 설명 |
@@ -266,7 +335,7 @@ erDiagram
 
 ---
 
-### 4-13. `chat_room_member` (채팅방 참여자) 🆕
+### 4-14. `chat_room_member` (채팅방 참여자) 🆕
 * Entity: `com.spring.domain.entity.ChatRoomMember`
 * 유니크 제약: `uk_chat_room_member (room_id, user_id)`
 
@@ -279,7 +348,7 @@ erDiagram
 
 ---
 
-### 4-14. `chat_message` (채팅 메시지 / 업무 스티커) 🆕
+### 4-15. `chat_message` (채팅 메시지 / 업무 스티커) 🆕
 * Entity: `com.spring.domain.entity.ChatMessageEntity`
 * 인덱스: `idx_chat_message_room_id (room_id)`
 
@@ -351,7 +420,62 @@ CREATE TABLE IF NOT EXISTS attendance (
   KEY idx_attendance_work_date (work_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 5. 공지사항 및 게시판
+-- 5. 실시간 알림 센터
+CREATE TABLE IF NOT EXISTS notification (
+  id           BIGINT       NOT NULL AUTO_INCREMENT,
+  recipient_id VARCHAR(50)  NOT NULL,
+  type         VARCHAR(30)  NOT NULL DEFAULT 'SYSTEM',
+  title        VARCHAR(120) NOT NULL,
+  message      VARCHAR(400) NOT NULL,
+  link         VARCHAR(200) NULL,
+  is_read      TINYINT(1)   NOT NULL DEFAULT 0,
+  created_at   DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (id),
+  KEY idx_notification_recipient_created (recipient_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 5-1. 공유 캘린더 일정
+CREATE TABLE IF NOT EXISTS calendar_event (
+  id           BIGINT       NOT NULL AUTO_INCREMENT,
+  title        VARCHAR(120) NOT NULL,
+  description  TEXT         NULL,
+  scope        VARCHAR(20)  NOT NULL DEFAULT 'DEPARTMENT',
+  department   VARCHAR(50)  NULL,
+  category     VARCHAR(30)  NOT NULL DEFAULT 'MEETING',
+  color        VARCHAR(20)  NOT NULL DEFAULT 'indigo',
+  start_date   DATE         NOT NULL,
+  end_date     DATE         NOT NULL,
+  start_time   VARCHAR(5)   NULL,
+  end_time     VARCHAR(5)   NULL,
+  all_day      TINYINT(1)   NOT NULL DEFAULT 0,
+  location     VARCHAR(120) NULL,
+  creator_id   VARCHAR(50)  NOT NULL,
+  creator_name VARCHAR(50)  NOT NULL,
+  created_at   DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  updated_at   DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (id),
+  KEY idx_calendar_date_range (start_date, end_date),
+  KEY idx_calendar_scope_dept (scope, department)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 5-2. 통합 첨부파일 및 이미지
+CREATE TABLE IF NOT EXISTS uploaded_file (
+  id            BIGINT       NOT NULL AUTO_INCREMENT,
+  target_type   VARCHAR(30)  NOT NULL,
+  target_id     VARCHAR(60)  NOT NULL,
+  original_name VARCHAR(255) NOT NULL,
+  stored_name   VARCHAR(255) NOT NULL,
+  content_type  VARCHAR(120) NOT NULL DEFAULT 'application/octet-stream',
+  file_size     BIGINT       NOT NULL DEFAULT 0,
+  uploader_id   VARCHAR(50)  NOT NULL,
+  uploader_name VARCHAR(50)  NOT NULL,
+  created_at    DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_uploaded_file_stored_name (stored_name),
+  KEY idx_uploaded_file_target (target_type, target_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 6. 공지사항 및 게시판
 CREATE TABLE IF NOT EXISTS notice (
   bid       INT          NOT NULL AUTO_INCREMENT,
   name      VARCHAR(50)  NOT NULL,
@@ -363,7 +487,7 @@ CREATE TABLE IF NOT EXISTS notice (
   PRIMARY KEY (bid)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 6. 게시글 댓글
+-- 7. 게시글 댓글
 CREATE TABLE IF NOT EXISTS noticereply (
   seq          BIGINT       NOT NULL AUTO_INCREMENT,
   bid          INT          NOT NULL,
@@ -373,7 +497,7 @@ CREATE TABLE IF NOT EXISTS noticereply (
   KEY idx_noticereply_bid (bid)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 7. 휴가 관리
+-- 8. 휴가 관리
 CREATE TABLE IF NOT EXISTS holiday (
   seq         BIGINT      NOT NULL AUTO_INCREMENT,
   id          VARCHAR(50) NOT NULL,
@@ -388,7 +512,7 @@ CREATE TABLE IF NOT EXISTS holiday (
   PRIMARY KEY (seq)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 8. 개인 업무 (스티커 메모 보드)
+-- 9. 개인 업무 (스티커 메모 보드)
 CREATE TABLE IF NOT EXISTS task (
   bid     INT          NOT NULL AUTO_INCREMENT,
   id      VARCHAR(50)  NOT NULL,
@@ -403,7 +527,7 @@ CREATE TABLE IF NOT EXISTS task (
   PRIMARY KEY (bid)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 9. 팀 프로젝트 참여자 & 진행률
+-- 10. 팀 프로젝트 참여자 & 진행률
 CREATE TABLE IF NOT EXISTS projectmember (
   seq           BIGINT       NOT NULL AUTO_INCREMENT,
   `number`      INT          NOT NULL,
@@ -417,7 +541,7 @@ CREATE TABLE IF NOT EXISTS projectmember (
   PRIMARY KEY (seq)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 10. 팀 프로젝트 업무 대분류
+-- 11. 팀 프로젝트 업무 대분류
 CREATE TABLE IF NOT EXISTS projecttask (
   seq      BIGINT       NOT NULL AUTO_INCREMENT,
   `number` INT          NOT NULL,
@@ -425,7 +549,7 @@ CREATE TABLE IF NOT EXISTS projecttask (
   PRIMARY KEY (seq)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 11. 팀 프로젝트 세부 업무
+-- 12. 팀 프로젝트 세부 업무
 CREATE TABLE IF NOT EXISTS projecttaskdetail (
   seq        BIGINT       NOT NULL AUTO_INCREMENT,
   `number`   INT          NOT NULL,
@@ -435,7 +559,7 @@ CREATE TABLE IF NOT EXISTS projecttaskdetail (
   PRIMARY KEY (seq)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 12. 팀 프로젝트 첨부파일
+-- 13. 팀 프로젝트 첨부파일
 CREATE TABLE IF NOT EXISTS projectfile (
   seq         BIGINT       NOT NULL AUTO_INCREMENT,
   `number`    INT          NOT NULL,
@@ -444,7 +568,7 @@ CREATE TABLE IF NOT EXISTS projectfile (
   PRIMARY KEY (seq)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 13. 멀티 채팅방
+-- 14. 멀티 채팅방
 CREATE TABLE IF NOT EXISTS chat_room (
   id         BIGINT       NOT NULL AUTO_INCREMENT,
   name       VARCHAR(100) NOT NULL,
@@ -456,7 +580,7 @@ CREATE TABLE IF NOT EXISTS chat_room (
   UNIQUE KEY uk_chat_room_key (room_key)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 14. 채팅방 참여 멤버
+-- 15. 채팅방 참여 멤버
 CREATE TABLE IF NOT EXISTS chat_room_member (
   id        BIGINT      NOT NULL AUTO_INCREMENT,
   room_id   BIGINT      NOT NULL,
@@ -466,7 +590,7 @@ CREATE TABLE IF NOT EXISTS chat_room_member (
   UNIQUE KEY uk_chat_room_member (room_id, user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 15. 채팅 메시지 & 스티커
+-- 16. 채팅 메시지 & 스티커
 CREATE TABLE IF NOT EXISTS chat_message (
   id           BIGINT        NOT NULL AUTO_INCREMENT,
   room_id      BIGINT        NOT NULL,
@@ -496,5 +620,5 @@ CREATE TABLE IF NOT EXISTS chat_message (
      ADD COLUMN height  INT         NULL DEFAULT 230,
      ADD COLUMN z_index INT         NULL DEFAULT 1;
    ```
-2. **신규 테이블 4개 생성**: `attendance`, `chat_room`, `chat_room_member`, `chat_message` (위 5번 스크립트의 4번, 13~15번 실행)
+2. **신규 테이블 7개 생성**: `attendance`, `notification`, `calendar_event`, `uploaded_file`, `chat_room`, `chat_room_member`, `chat_message` (위 5번 스크립트의 4~5-2번, 14~16번 실행)
 3. **참고 (비밀번호 마이그레이션)**: `AuthService`는 기존 평문 비밀번호로 로그인 시도 시 자동으로 BCrypt 해시로 업그레이드 저장합니다.

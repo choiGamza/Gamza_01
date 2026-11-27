@@ -11,6 +11,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
@@ -65,6 +66,17 @@ class DomainApiIntegrationTest {
                 .userName("이코딩")
                 .department("개발팀")
                 .position("사원")
+                .deleteFlag(0)
+                .build());
+    }
+
+    private SessionUserPrincipal plan1Principal() {
+        return new SessionUserPrincipal(UserVO.builder()
+                .seq(4)
+                .userId("plan1")
+                .userName("박기획")
+                .department("기획팀")
+                .position("대리")
                 .deleteFlag(0)
                 .build());
     }
@@ -190,7 +202,22 @@ class DomainApiIntegrationTest {
                         .with(user(adminPrincipal()))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"department\":\"개발팀\",\"position\":\"대리\"}"))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.email").value("sec1@gamza.local"));
+
+        // 관리자 직원 개인정보 전체 수정 (이름, 성별, 연락처, 주소, 이메일, 사번, 비밀번호)
+        mockMvc.perform(put("/api/admin/members/{userId}", "sec1")
+                        .with(user(adminPrincipal()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userName\":\"최보안수정\",\"department\":\"개발팀\",\"position\":\"과장\",\"sex\":\"여\",\"phonenum\":\"010-7777-8888\",\"address\":\"경기도 성남시\",\"email\":\"sec1_updated@gamza.local\",\"registernum\":\"940101-2******\",\"userPw\":\"newpass99\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.userName").value("최보안수정"))
+                .andExpect(jsonPath("$.data.position").value("과장"))
+                .andExpect(jsonPath("$.data.sex").value("여"))
+                .andExpect(jsonPath("$.data.phonenum").value("010-7777-8888"))
+                .andExpect(jsonPath("$.data.address").value("경기도 성남시"))
+                .andExpect(jsonPath("$.data.email").value("sec1_updated@gamza.local"))
+                .andExpect(jsonPath("$.data.registernum").value("940101-2******"));
 
         // 이제 빈 부서가 된 보안팀 삭제 -> 성공
         mockMvc.perform(delete("/api/admin/departments/{dept}", "보안팀")
@@ -506,6 +533,246 @@ class DomainApiIntegrationTest {
         mockMvc.perform(get("/api/attendance/today").with(user(adminPrincipal())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.workState").value("BEFORE"));
+    }
+
+    @Test
+    @DisplayName("실시간 알림 센터: 도메인 이벤트 자동 알림 생성(중요공지/댓글/휴가결재/프로젝트) -> 단건/전체 읽음 -> 삭제")
+    void notificationCenterLifecycleFlow() throws Exception {
+        // 기존 dev2 알림 비우기
+        mockMvc.perform(delete("/api/notifications").with(user(dev2Principal())))
+                .andExpect(status().isOk());
+
+        // 1. 관리자가 중요 공지 등록 -> dev2에게 NOTICE 알림 자동 발송
+        mockMvc.perform(post("/notice/create")
+                        .with(user(adminPrincipal()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"긴급 서버 점검 안내\",\"content\":\"오늘 밤 점검\",\"important\":\"true\"}"))
+                .andExpect(status().isOk());
+
+        // 2. dev1이 dev2를 포함한 팀 프로젝트 생성 -> dev2에게 PROJECT 알림 자동 발송
+        mockMvc.perform(post("/api/projects")
+                        .with(user(devPrincipal()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"알림 센터 검증 프로젝트\",\"members\":[\"dev2\"]}"))
+                .andExpect(status().isOk());
+
+        // 3. dev2 알림 목록 조회 -> 미확인 2건 이상 확인
+        MvcResult listRes = mockMvc.perform(get("/api/notifications").with(user(dev2Principal())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.unreadCount").value(2))
+                .andExpect(jsonPath("$.data.items.length()").value(2))
+                .andReturn();
+
+        long firstNotiId = objectMapper.readTree(listRes.getResponse().getContentAsString())
+                .path("data").path("items").get(0).path("id").asLong();
+        assertTrue(firstNotiId > 0);
+
+        // 4. 단건 읽음 처리 -> 미확인 1건
+        mockMvc.perform(put("/api/notifications/{id}/read", firstNotiId).with(user(dev2Principal())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.read").value(true));
+
+        mockMvc.perform(get("/api/notifications").with(user(dev2Principal())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.unreadCount").value(1));
+
+        // 5. 전체 읽음 처리 -> 미확인 0건
+        mockMvc.perform(put("/api/notifications/read-all").with(user(dev2Principal())))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/notifications").with(user(dev2Principal())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.unreadCount").value(0));
+
+        // 6. 단건 삭제 후 1건 남음 확인
+        mockMvc.perform(delete("/api/notifications/{id}", firstNotiId).with(user(dev2Principal())))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/notifications").with(user(dev2Principal())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items.length()").value(1));
+    }
+
+    @Test
+    @DisplayName("공유 캘린더: 통합 조회(승인 휴가 포함) -> 부서 일정 등록+실시간 알림 -> 타부서 비노출 -> 권한 검증(403) -> 수정/삭제")
+    void sharedCalendarLifecycleFlow() throws Exception {
+        LocalDate today = LocalDate.now();
+        String start = today.minusDays(5).toString();
+        String end = today.plusDays(15).toString();
+
+        // 기존 dev2 알림 초기화
+        mockMvc.perform(delete("/api/notifications").with(user(dev2Principal())))
+                .andExpect(status().isOk());
+
+        // 1. 기간 조회 시 시드된 전사 일정 + 승인된 휴가(plan1)가 통합 반환됨
+        MvcResult initialRes = mockMvc.perform(get("/api/calendar/events")
+                        .param("start", start)
+                        .param("end", end)
+                        .with(user(devPrincipal())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.length()").value(greaterThanOrEqualTo(3)))
+                .andReturn();
+
+        String initialBody = initialRes.getResponse().getContentAsString();
+        assertTrue(initialBody.contains("HOLIDAY"));
+
+        // 2. dev1이 개발팀 부서 일정 등록 + 알림 발송 체크 -> 같은 부서 dev2에게 CALENDAR 알림 발송
+        String eventDate = today.plusDays(4).toString();
+        MvcResult createRes = mockMvc.perform(post("/api/calendar/events")
+                        .with(user(devPrincipal()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"개발팀 아키텍처 리뷰\",\"description\":\"캘린더 API 점검\",\"scope\":\"DEPARTMENT\",\"category\":\"MEETING\",\"color\":\"emerald\",\"startDate\":\"" + eventDate + "\",\"endDate\":\"" + eventDate + "\",\"allDay\":false,\"startTime\":\"14:00\",\"endTime\":\"15:00\",\"location\":\"회의실 B\",\"notifyMembers\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.scope").value("DEPARTMENT"))
+                .andExpect(jsonPath("$.data.department").value("개발팀"))
+                .andExpect(jsonPath("$.data.editable").value(true))
+                .andReturn();
+
+        long eventId = objectMapper.readTree(createRes.getResponse().getContentAsString())
+                .path("data").path("id").asLong();
+        assertTrue(eventId > 0);
+
+        // dev2 알림에 CALENDAR 알림 도착 확인
+        mockMvc.perform(get("/api/notifications").with(user(dev2Principal())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.unreadCount").value(1))
+                .andExpect(jsonPath("$.data.items[0].type").value("CALENDAR"));
+
+        // 3. 타부서(기획팀 plan1)는 개발팀 부서 일정을 조회할 수 없음
+        MvcResult planRes = mockMvc.perform(get("/api/calendar/events")
+                        .param("start", start)
+                        .param("end", end)
+                        .with(user(plan1Principal())))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertFalse(planRes.getResponse().getContentAsString().contains("개발팀 아키텍처 리뷰"));
+
+        // 4. 작성자가 아닌 일반 직원(dev2)의 수정/삭제 시도 -> 403 Forbidden
+        mockMvc.perform(put("/api/calendar/events/{id}", eventId)
+                        .with(user(dev2Principal()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"무단 수정\",\"scope\":\"DEPARTMENT\",\"category\":\"MEETING\",\"startDate\":\"" + eventDate + "\",\"allDay\":true}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ERR-403"));
+
+        mockMvc.perform(delete("/api/calendar/events/{id}", eventId)
+                        .with(user(dev2Principal())))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ERR-403"));
+
+        // 5. 작성자(dev1)가 수정 후 삭제 -> 정상 처리
+        mockMvc.perform(put("/api/calendar/events/{id}", eventId)
+                        .with(user(devPrincipal()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"개발팀 아키텍처 리뷰 (시간 변경)\",\"scope\":\"DEPARTMENT\",\"category\":\"MEETING\",\"color\":\"indigo\",\"startDate\":\"" + eventDate + "\",\"endDate\":\"" + eventDate + "\",\"allDay\":false,\"startTime\":\"15:00\",\"endTime\":\"16:00\",\"location\":\"회의실 C\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.title").value("개발팀 아키텍처 리뷰 (시간 변경)"))
+                .andExpect(jsonPath("$.data.startTime").value("15:00"));
+
+        mockMvc.perform(delete("/api/calendar/events/{id}", eventId)
+                        .with(user(devPrincipal())))
+                .andExpect(status().isOk());
+
+        // 삭제 후 재삭제 시도 -> 404
+        mockMvc.perform(delete("/api/calendar/events/{id}", eventId)
+                        .with(user(devPrincipal())))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("ERR-404"));
+    }
+
+    @Test
+    @DisplayName("파일 첨부 & 이미지 업로드: 게시글 첨부/다운로드/삭제 + 프로젝트 자료실 + 관리자 전용 사원 프로필 사진(일반직원 403)")
+    void fileAttachmentAndAdminOnlyProfileImageFlow() throws Exception {
+        // 1. 게시글 생성 후 이미지/문서 파일 다중 첨부
+        MvcResult noticeRes = mockMvc.perform(post("/notice/create")
+                        .with(user(devPrincipal()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"첨부파일 테스트 게시글\",\"content\":\"본문입니다\",\"important\":\"false\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        int bid = objectMapper.readTree(noticeRes.getResponse().getContentAsString())
+                .path("data").path("bid").asInt();
+
+        MockMultipartFile imgFile = new MockMultipartFile(
+                "files", "diagram.png", "image/png", new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A});
+        MockMultipartFile docFile = new MockMultipartFile(
+                "files", "회의록.txt", "text/plain", "감자 코딩국 첨부 테스트".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+
+        MvcResult uploadRes = mockMvc.perform(multipart("/api/files/notice/{bid}", bid)
+                        .file(imgFile)
+                        .file(docFile)
+                        .with(user(devPrincipal())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(2))
+                .andExpect(jsonPath("$.data[0].image").value(true))
+                .andExpect(jsonPath("$.data[1].originalName").value("회의록.txt"))
+                .andReturn();
+
+        long imgFileId = objectMapper.readTree(uploadRes.getResponse().getContentAsString())
+                .path("data").get(0).path("id").asLong();
+        long docFileId = objectMapper.readTree(uploadRes.getResponse().getContentAsString())
+                .path("data").get(1).path("id").asLong();
+
+        // 2. 목록 조회 + 인라인 보기 + 다운로드
+        mockMvc.perform(get("/api/files")
+                        .param("targetType", "NOTICE")
+                        .param("targetId", String.valueOf(bid))
+                        .with(user(dev2Principal())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(2));
+
+        mockMvc.perform(get("/api/files/{id}/view", imgFileId).with(user(dev2Principal())))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", containsString("image/png")));
+
+        mockMvc.perform(get("/api/files/{id}/download", docFileId).with(user(dev2Principal())))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition", containsString("attachment")));
+
+        // 3. 타인이 첨부파일 삭제 시도 -> 403 Forbidden
+        mockMvc.perform(delete("/api/files/{id}", docFileId).with(user(dev2Principal())))
+                .andExpect(status().isForbidden());
+
+        // 업로더 본인 삭제 성공
+        mockMvc.perform(delete("/api/files/{id}", docFileId).with(user(devPrincipal())))
+                .andExpect(status().isOk());
+        mockMvc.perform(delete("/api/files/{id}", imgFileId).with(user(devPrincipal())))
+                .andExpect(status().isOk());
+
+        // 4. 팀 프로젝트(1번) 자료실 파일 업로드 및 정리
+        MockMultipartFile projFile = new MockMultipartFile(
+                "files", "spec.pdf", "application/pdf", "%PDF-1.4 sample".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        MvcResult projUploadRes = mockMvc.perform(multipart("/api/files/project/{number}", 1)
+                        .file(projFile)
+                        .with(user(devPrincipal())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].originalName").value("spec.pdf"))
+                .andReturn();
+        long projFileId = objectMapper.readTree(projUploadRes.getResponse().getContentAsString())
+                .path("data").get(0).path("id").asLong();
+        mockMvc.perform(delete("/api/files/{id}", projFileId).with(user(devPrincipal())))
+                .andExpect(status().isOk());
+
+        // 5. 사원 프로필 사진 업로드: 일반 직원(dev1) 시도 -> 403 Forbidden (관리자 전용!)
+        MockMultipartFile avatarFile = new MockMultipartFile(
+                "file", "avatar.png", "image/png", new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47});
+        mockMvc.perform(multipart("/api/admin/members/{userId}/profile-image", "dev1")
+                        .file(avatarFile)
+                        .with(user(devPrincipal())))
+                .andExpect(status().isForbidden());
+
+        // 6. 관리자(admin)는 dev1 프로필 사진 변경 및 기본값 복원 성공
+        mockMvc.perform(multipart("/api/admin/members/{userId}/profile-image", "dev1")
+                        .file(avatarFile)
+                        .with(user(adminPrincipal())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.profileimg").value(containsString("/api/files/")));
+
+        mockMvc.perform(delete("/api/admin/members/{userId}/profile-image", "dev1")
+                        .with(user(adminPrincipal())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.profileimg").value("true"));
     }
 
     @Test

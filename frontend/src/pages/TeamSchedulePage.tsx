@@ -1,18 +1,31 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+  type FormEvent,
+} from 'react';
 import {
   AlertTriangle,
   Calendar,
   CheckCircle2,
   Circle,
+  Download,
+  FileText,
   FolderKanban,
   FolderPlus,
   Layers,
   Paperclip,
   Plus,
   Trash2,
+  UploadCloud,
   Users,
   X,
 } from 'lucide-react';
+import { deleteUploadedFile, fetchFiles, uploadProjectFiles } from '@/api/file';
 import {
   addProjectTaskCategory,
   addProjectTaskDetail,
@@ -26,13 +39,19 @@ import { fetchMembers, getMemberAvatarUrl } from '@/api/organization';
 import { extractErrorMessage } from '@/api/client';
 import { useAuth } from '@/context/AuthContext';
 import type { User } from '@/types/auth';
+import type { UploadedFileItem } from '@/types/file';
 import type { ProjectDetailResponse, ProjectSummary, ProjectTaskDetail } from '@/types/task';
 
 export function TeamSchedulePage() {
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [selectedNumber, setSelectedNumber] = useState<number | null>(null);
   const [detail, setDetail] = useState<ProjectDetailResponse | null>(null);
+  const [projectFiles, setProjectFiles] = useState<UploadedFileItem[]>([]);
+  const [uploadingFiles, setUploadingFiles] = useState(false);
+  const [draggingFile, setDraggingFile] = useState(false);
+  const [previewImage, setPreviewImage] = useState<UploadedFileItem | null>(null);
+  const projectFileInputRef = useRef<HTMLInputElement>(null);
   const [loadingList, setLoadingList] = useState(true);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [banner, setBanner] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -85,10 +104,15 @@ export function TeamSchedulePage() {
   const loadProjectDetail = useCallback(async (projectNumber: number) => {
     setLoadingDetail(true);
     try {
-      const data = await fetchProjectDetail(projectNumber);
+      const [data, files] = await Promise.all([
+        fetchProjectDetail(projectNumber),
+        fetchFiles('PROJECT', projectNumber).catch(() => [] as UploadedFileItem[]),
+      ]);
       setDetail(data);
+      setProjectFiles(files);
     } catch (err) {
       setDetail(null);
+      setProjectFiles([]);
       setBanner({
         type: 'error',
         text: extractErrorMessage(err, '프로젝트 상세 정보를 불러오지 못했습니다.'),
@@ -107,6 +131,7 @@ export function TeamSchedulePage() {
       loadProjectDetail(selectedNumber);
     } else {
       setDetail(null);
+      setProjectFiles([]);
     }
   }, [selectedNumber, loadProjectDetail]);
 
@@ -257,6 +282,59 @@ export function TeamSchedulePage() {
       });
     } finally {
       setTogglingKey(null);
+    }
+  };
+
+  const handleUploadProjectFiles = async (incomingList: FileList | File[]) => {
+    if (selectedNumber === null) return;
+    const files = Array.from(incomingList);
+    if (files.length === 0) return;
+
+    setUploadingFiles(true);
+    setBanner(null);
+    try {
+      const uploaded = await uploadProjectFiles(selectedNumber, files);
+      setProjectFiles((prev) => [...prev, ...uploaded]);
+      setBanner({
+        type: 'success',
+        text: `프로젝트 자료실에 파일 ${uploaded.length}건이 업로드되었습니다.`,
+      });
+    } catch (err) {
+      setBanner({
+        type: 'error',
+        text: extractErrorMessage(err, '파일 업로드에 실패했습니다.'),
+      });
+    } finally {
+      setUploadingFiles(false);
+    }
+  };
+
+  const handleProjectFileInputChange = (e: ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) {
+      void handleUploadProjectFiles(e.target.files);
+    }
+    e.target.value = '';
+  };
+
+  const handleProjectFileDrop = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setDraggingFile(false);
+    if (e.dataTransfer.files) {
+      void handleUploadProjectFiles(e.dataTransfer.files);
+    }
+  };
+
+  const handleDeleteProjectFile = async (fileId: number) => {
+    setBanner(null);
+    try {
+      await deleteUploadedFile(fileId);
+      setProjectFiles((prev) => prev.filter((f) => f.id !== fileId));
+      setBanner({ type: 'success', text: '첨부파일이 삭제되었습니다.' });
+    } catch (err) {
+      setBanner({
+        type: 'error',
+        text: extractErrorMessage(err, '첨부파일 삭제에 실패했습니다.'),
+      });
     }
   };
 
@@ -628,25 +706,127 @@ export function TeamSchedulePage() {
                 </div>
               )}
 
-              {/* 첨부파일이 있는 경우 표시 */}
-              {detail && detail.files.length > 0 && (
-                <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+              {/* 프로젝트 자료실 (파일 & 이미지 업로드 · 미리보기 · 다운로드) */}
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDraggingFile(true);
+                }}
+                onDragLeave={() => setDraggingFile(false)}
+                onDrop={handleProjectFileDrop}
+                className={`rounded-2xl border bg-white p-5 shadow-xs transition-colors ${
+                  draggingFile ? 'border-indigo-500 bg-indigo-50/40' : 'border-slate-200/80'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-sm font-bold text-slate-800">
                     <Paperclip className="h-4 w-4 text-indigo-500" />
-                    프로젝트 첨부파일 ({detail.files.length})
+                    <span>프로젝트 자료실</span>
+                    <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-bold text-indigo-600">
+                      {projectFiles.length}
+                    </span>
                   </div>
-                  <ul className="mt-3 flex flex-wrap gap-2">
-                    {detail.files.map((file, idx) => (
-                      <li
-                        key={`${file}-${idx}`}
-                        className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700"
-                      >
-                        {file}
-                      </li>
-                    ))}
-                  </ul>
+                  <button
+                    type="button"
+                    disabled={uploadingFiles}
+                    onClick={() => projectFileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-600 transition-colors hover:bg-indigo-600 hover:text-white disabled:opacity-50"
+                  >
+                    <UploadCloud className="h-3.5 w-3.5" />
+                    <span>{uploadingFiles ? '업로드 중...' : '파일 / 이미지 첨부'}</span>
+                  </button>
+                  <input
+                    ref={projectFileInputRef}
+                    type="file"
+                    multiple
+                    onChange={handleProjectFileInputChange}
+                    className="hidden"
+                  />
                 </div>
-              )}
+
+                {projectFiles.length === 0 ? (
+                  <div
+                    onClick={() => projectFileInputRef.current?.click()}
+                    className="mt-3 flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/60 py-6 text-center transition-colors hover:border-indigo-300 hover:bg-indigo-50/30"
+                  >
+                    <UploadCloud className="h-6 w-6 text-slate-400" />
+                    <p className="text-xs font-semibold text-slate-600">
+                      기획서, 시안 이미지, 회의 자료를 드래그하거나 클릭해 공유하세요
+                    </p>
+                    <p className="text-[11px] text-slate-400">최대 10개 · 파일당 20MB</p>
+                  </div>
+                ) : (
+                  <div className="mt-4 space-y-3">
+                    {projectFiles.some((f) => f.image) && (
+                      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                        {projectFiles
+                          .filter((f) => f.image)
+                          .map((img) => (
+                            <button
+                              key={img.id}
+                              type="button"
+                              onClick={() => setPreviewImage(img)}
+                              className="group overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-left transition-all hover:border-indigo-300 hover:shadow-sm"
+                            >
+                              <img
+                                src={img.url}
+                                alt={img.originalName}
+                                className="h-28 w-full object-cover transition-transform group-hover:scale-[1.03]"
+                              />
+                              <div className="truncate px-2.5 py-1.5 text-[11px] font-medium text-slate-700">
+                                {img.originalName}
+                              </div>
+                            </button>
+                          ))}
+                      </div>
+                    )}
+
+                    <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {projectFiles.map((file) => {
+                        const canDelete = isAdmin || file.uploaderId === user?.userId;
+                        return (
+                          <li
+                            key={file.id}
+                            className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-slate-50/70 px-3 py-2 text-xs"
+                          >
+                            <div className="flex min-w-0 items-center gap-2">
+                              <FileText className="h-4 w-4 shrink-0 text-indigo-500" />
+                              <div className="min-w-0">
+                                <p className="truncate font-semibold text-slate-800">
+                                  {file.originalName}
+                                </p>
+                                <p className="text-[11px] text-slate-400">
+                                  {file.fileSizeLabel} · {file.uploaderName}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-1">
+                              <a
+                                href={file.downloadUrl}
+                                download={file.originalName}
+                                className="inline-flex items-center gap-1 rounded-lg bg-white px-2 py-1 font-semibold text-indigo-600 ring-1 ring-slate-200 transition-colors hover:bg-indigo-600 hover:text-white hover:ring-indigo-600"
+                              >
+                                <Download className="h-3 w-3" />
+                                저장
+                              </a>
+                              {canDelete && (
+                                <button
+                                  type="button"
+                                  onClick={() => void handleDeleteProjectFile(file.id)}
+                                  className="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                                  title="파일 삭제"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </section>
@@ -811,6 +991,49 @@ export function TeamSchedulePage() {
               >
                 {deletingProject ? '삭제 중...' : '삭제'}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 이미지 미리보기 라이트박스 */}
+      {previewImage && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-xs"
+          onClick={() => setPreviewImage(null)}
+        >
+          <div
+            className="relative max-h-[90vh] max-w-4xl overflow-hidden rounded-2xl bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+              <span className="truncate text-sm font-bold text-slate-800">
+                {previewImage.originalName}
+              </span>
+              <div className="flex items-center gap-2">
+                <a
+                  href={previewImage.downloadUrl}
+                  download={previewImage.originalName}
+                  className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-600 hover:bg-indigo-600 hover:text-white"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  다운로드
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setPreviewImage(null)}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+            <div className="flex max-h-[78vh] items-center justify-center bg-slate-900 p-2">
+              <img
+                src={previewImage.url}
+                alt={previewImage.originalName}
+                className="max-h-[74vh] max-w-full object-contain"
+              />
             </div>
           </div>
         </div>

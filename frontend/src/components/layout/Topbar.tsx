@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ChevronDown, LogOut, UserCog } from 'lucide-react';
 import { getUserAvatarUrl } from '@/api/auth';
 import { useAuth } from '@/context/AuthContext';
+import { NotificationBell } from './NotificationBell';
 import { ProfileModal } from './ProfileModal';
 
 export function Topbar() {
@@ -40,48 +41,52 @@ export function Topbar() {
           </span>
         </div>
 
-        <div className="relative" ref={dropdownRef}>
-          <button
-            type="button"
-            onClick={() => setMenuOpen((prev) => !prev)}
-            className="flex items-center gap-2.5 rounded-full border border-slate-200 bg-slate-50/80 py-1.5 pl-2 pr-3.5 text-sm font-semibold text-slate-700 transition-all hover:border-indigo-200 hover:bg-indigo-50/60"
-          >
-            <img
-              src={getUserAvatarUrl(user)}
-              alt={user?.userName || '프로필'}
-              className="h-7 w-7 rounded-full border border-indigo-200 object-cover"
-              onError={(e) => {
-                e.currentTarget.src = '/resources/profileimg/human.png';
-              }}
-            />
-            <span>{user?.userName || user?.userId}</span>
-            <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
-          </button>
+        <div className="flex items-center gap-2.5">
+          <NotificationBell />
 
-          {menuOpen && (
-            <div className="absolute right-0 mt-2 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
-              <button
-                type="button"
-                onClick={() => {
-                  setMenuOpen(false);
-                  setProfileOpen(true);
+          <div className="relative" ref={dropdownRef}>
+            <button
+              type="button"
+              onClick={() => setMenuOpen((prev) => !prev)}
+              className="flex items-center gap-2.5 rounded-full border border-slate-200 bg-slate-50/80 py-1.5 pl-2 pr-3.5 text-sm font-semibold text-slate-700 transition-all hover:border-indigo-200 hover:bg-indigo-50/60"
+            >
+              <img
+                src={getUserAvatarUrl(user)}
+                alt={user?.userName || '프로필'}
+                className="h-7 w-7 rounded-full border border-indigo-200 object-cover"
+                onError={(e) => {
+                  e.currentTarget.src = '/resources/profileimg/human.png';
                 }}
-                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 transition-colors hover:bg-indigo-50 hover:text-indigo-600"
-              >
-                <UserCog className="h-4 w-4" />
-                <span>내 정보 변경</span>
-              </button>
-              <div className="my-1 border-t border-slate-100" />
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-rose-600 transition-colors hover:bg-rose-50"
-              >
-                <LogOut className="h-4 w-4" />
-                <span>로그아웃</span>
-              </button>
-            </div>
-          )}
+              />
+              <span>{user?.userName || user?.userId}</span>
+              <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+            </button>
+
+            {menuOpen && (
+              <div className="absolute right-0 mt-2 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setProfileOpen(true);
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 transition-colors hover:bg-indigo-50 hover:text-indigo-600"
+                >
+                  <UserCog className="h-4 w-4" />
+                  <span>내 정보 변경</span>
+                </button>
+                <div className="my-1 border-t border-slate-100" />
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-rose-600 transition-colors hover:bg-rose-50"
+                >
+                  <LogOut className="h-4 w-4" />
+                  <span>로그아웃</span>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 

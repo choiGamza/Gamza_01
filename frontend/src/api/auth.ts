@@ -85,6 +85,9 @@ export function getUserAvatarUrl(user?: Pick<User, 'userId' | 'profileimg'> | nu
   if (!user?.userId) {
     return '/resources/profileimg/human.png';
   }
+  if (user.profileimg && (user.profileimg.startsWith('/') || user.profileimg.startsWith('http'))) {
+    return user.profileimg;
+  }
   if (user.profileimg === 'true') {
     return `/resources/profileimg/${encodeURIComponent(user.userId)}.jpg`;
   }

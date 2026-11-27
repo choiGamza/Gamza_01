@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import {
   Building2,
   CalendarCheck,
+  CalendarDays,
   ChevronDown,
   ClipboardList,
   Clock,
@@ -29,6 +30,12 @@ const MENU_ITEMS: MenuItem[] = [
     label: '홈',
     icon: <Home className="h-[18px] w-[18px]" />,
     to: '/home',
+  },
+  {
+    id: 'calendar',
+    label: '공유 캘린더',
+    icon: <CalendarDays className="h-[18px] w-[18px]" />,
+    to: '/calendar',
   },
   {
     id: 'user-attendance',

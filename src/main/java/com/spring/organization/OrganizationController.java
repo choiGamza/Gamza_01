@@ -65,12 +65,23 @@ public class OrganizationController {
         return Map.of("Success", "true");
     }
 
-    @Operation(summary = "직원 부서/직급 변경 (관리자)")
+    @Operation(summary = "직원 정보 수정 (부서/직급 및 개인정보, 관리자 전용)")
     @PutMapping("/admin/members/{userId}")
     public Map<String, Object> updateMemberRole(@PathVariable("userId") String userId,
-                                                @Valid @RequestBody MemberRoleUpdateRequest req) {
-        organizationService.updateMemberRole(userId, req.department(), req.position());
-        return Map.of("Success", "true");
+                                                @Valid @RequestBody MemberRoleUpdateRequest req,
+                                                @AuthenticationPrincipal SessionUserPrincipal principal,
+                                                HttpSession session) {
+        UserVO updated = organizationService.updateMember(userId, req);
+        UserVO currentUser = SecuritySessionHelper.resolveUser(principal, session);
+        if (currentUser != null && currentUser.getUserId() != null
+                && currentUser.getUserId().equals(updated.getUserId())) {
+            SecuritySessionHelper.authenticate(updated, session);
+        }
+
+        Map<String, Object> result = new HashMap<>();
+        result.put("Success", "true");
+        result.put("data", updated);
+        return result;
     }
 
     @Operation(summary = "직원 삭제(비활성화) (관리자)")

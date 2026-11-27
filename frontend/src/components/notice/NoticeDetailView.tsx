@@ -3,13 +3,18 @@ import {
   AlertTriangle,
   ArrowLeft,
   Calendar,
+  Download,
   Eye,
+  FileText,
   Megaphone,
   MessageSquare,
+  Paperclip,
   Pencil,
   Send,
   Trash2,
+  X,
 } from 'lucide-react';
+import { deleteUploadedFile, fetchFiles, uploadNoticeFiles } from '@/api/file';
 import {
   createNoticeReply,
   deleteNotice,
@@ -21,6 +26,7 @@ import { getMemberAvatarUrl } from '@/api/organization';
 import { extractErrorMessage } from '@/api/client';
 import { useAuth } from '@/context/AuthContext';
 import { NoticeEditorModal } from './NoticeEditorModal';
+import type { UploadedFileItem } from '@/types/file';
 import type { Notice, NoticeReply, NoticeSavePayload } from '@/types/notice';
 
 interface NoticeDetailViewProps {
@@ -33,6 +39,8 @@ export function NoticeDetailView({ bid, onBack, onDeleted }: NoticeDetailViewPro
   const { user, isAdmin } = useAuth();
   const [notice, setNotice] = useState<Notice | null>(null);
   const [replies, setReplies] = useState<NoticeReply[]>([]);
+  const [attachments, setAttachments] = useState<UploadedFileItem[]>([]);
+  const [previewImage, setPreviewImage] = useState<UploadedFileItem | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -50,9 +58,13 @@ export function NoticeDetailView({ bid, onBack, onDeleted }: NoticeDetailViewPro
     setLoading(true);
     setError(null);
     try {
-      const detail = await fetchNoticeDetail(bid);
+      const [detail, fileList] = await Promise.all([
+        fetchNoticeDetail(bid),
+        fetchFiles('NOTICE', bid).catch(() => [] as UploadedFileItem[]),
+      ]);
       setNotice(detail.notice);
       setReplies(detail.replies);
+      setAttachments(fileList);
     } catch (err) {
       setError(extractErrorMessage(err, '게시글을 불러오지 못했습니다.'));
     } finally {
@@ -70,8 +82,12 @@ export function NoticeDetailView({ bid, onBack, onDeleted }: NoticeDetailViewPro
     return owner === user.userId || owner === user.userName;
   };
 
-  const handleUpdatePost = async (payload: NoticeSavePayload) => {
+  const handleUpdatePost = async (payload: NoticeSavePayload, newFiles: File[]) => {
     await updateNotice(bid, payload);
+    if (newFiles.length > 0) {
+      const uploaded = await uploadNoticeFiles(bid, newFiles);
+      setAttachments((prev) => [...prev, ...uploaded]);
+    }
     setNotice((prev) =>
       prev
         ? {
@@ -81,6 +97,11 @@ export function NoticeDetailView({ bid, onBack, onDeleted }: NoticeDetailViewPro
           }
         : prev,
     );
+  };
+
+  const handleDeleteAttachment = async (fileId: number) => {
+    await deleteUploadedFile(fileId);
+    setAttachments((prev) => prev.filter((f) => f.id !== fileId));
   };
 
   const handleDeletePost = async () => {
@@ -246,6 +267,92 @@ export function NoticeDetailView({ bid, onBack, onDeleted }: NoticeDetailViewPro
         <div className="min-h-[200px] whitespace-pre-wrap px-7 py-7 text-[15px] leading-7 text-slate-700">
           {notice.content}
         </div>
+
+        {/* 첨부 이미지 갤러리 & 파일 다운로드 영역 */}
+        {attachments.length > 0 && (
+          <div className="space-y-4 border-t border-slate-100 bg-slate-50/50 px-7 py-5">
+            {/* 이미지 미리보기 갤러리 */}
+            {attachments.some((f) => f.image) && (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {attachments
+                  .filter((f) => f.image)
+                  .map((img) => (
+                    <button
+                      key={img.id}
+                      type="button"
+                      onClick={() => setPreviewImage(img)}
+                      className="group relative overflow-hidden rounded-xl border border-slate-200 bg-white text-left shadow-2xs transition-all hover:border-indigo-300 hover:shadow-md"
+                    >
+                      <img
+                        src={img.url}
+                        alt={img.originalName}
+                        className="h-44 w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+                      />
+                      <div className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
+                        <span className="truncate font-medium text-slate-700">
+                          {img.originalName}
+                        </span>
+                        <span className="shrink-0 text-[11px] text-slate-400">
+                          {img.fileSizeLabel}
+                        </span>
+                      </div>
+                    </button>
+                  ))}
+              </div>
+            )}
+
+            {/* 전체 첨부파일 목록 (다운로드/삭제) */}
+            <div>
+              <div className="mb-2 flex items-center gap-1.5 text-xs font-bold text-slate-600">
+                <Paperclip className="h-3.5 w-3.5 text-indigo-500" />
+                <span>첨부파일 ({attachments.length})</span>
+              </div>
+              <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {attachments.map((file) => {
+                  const canDeleteFile = canModifyOwner(file.uploaderId);
+                  return (
+                    <li
+                      key={file.id}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <FileText className="h-4 w-4 shrink-0 text-indigo-500" />
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-slate-800">
+                            {file.originalName}
+                          </p>
+                          <p className="text-[11px] text-slate-400">
+                            {file.fileSizeLabel} · {file.uploaderName}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <a
+                          href={file.downloadUrl}
+                          download={file.originalName}
+                          className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2.5 py-1.5 font-semibold text-indigo-600 transition-colors hover:bg-indigo-600 hover:text-white"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          <span>저장</span>
+                        </a>
+                        {canDeleteFile && (
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteAttachment(file.id)}
+                            className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600"
+                            title="첨부파일 삭제"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          </div>
+        )}
       </article>
 
       {/* 댓글 영역 */}
@@ -335,9 +442,54 @@ export function NoticeDetailView({ bid, onBack, onDeleted }: NoticeDetailViewPro
         open={editOpen}
         mode="edit"
         initialNotice={notice}
+        existingFiles={attachments}
+        onDeleteExistingFile={handleDeleteAttachment}
         onClose={() => setEditOpen(false)}
         onSubmit={handleUpdatePost}
       />
+
+      {/* 이미지 크게 보기 라이트박스 */}
+      {previewImage && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-xs"
+          onClick={() => setPreviewImage(null)}
+        >
+          <div
+            className="relative max-h-[90vh] max-w-4xl overflow-hidden rounded-2xl bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+              <span className="truncate text-sm font-bold text-slate-800">
+                {previewImage.originalName}
+              </span>
+              <div className="flex items-center gap-2">
+                <a
+                  href={previewImage.downloadUrl}
+                  download={previewImage.originalName}
+                  className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-600 hover:bg-indigo-600 hover:text-white"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  다운로드
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setPreviewImage(null)}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+            <div className="flex max-h-[78vh] items-center justify-center bg-slate-900 p-2">
+              <img
+                src={previewImage.url}
+                alt={previewImage.originalName}
+                className="max-h-[74vh] max-w-full object-contain"
+              />
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 게시글 삭제 확인 모달 */}
       {deleteOpen && (

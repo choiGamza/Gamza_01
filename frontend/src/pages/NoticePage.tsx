@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { createNotice, fetchNoticeList } from '@/api/notice';
+import { uploadNoticeFiles } from '@/api/file';
 import { extractErrorMessage } from '@/api/client';
 import { NoticeDetailView } from '@/components/notice/NoticeDetailView';
 import { NoticeEditorModal } from '@/components/notice/NoticeEditorModal';
@@ -117,9 +118,14 @@ export function NoticePage() {
     setSearchParams(next);
   };
 
-  const handleCreatePost = async (payload: NoticeSavePayload) => {
+  const handleCreatePost = async (payload: NoticeSavePayload, newFiles: File[]) => {
     const created = await createNotice(payload);
-    setToast('새 게시글이 등록되었습니다.');
+    if (created?.bid && newFiles.length > 0) {
+      await uploadNoticeFiles(created.bid, newFiles);
+      setToast(`새 게시글과 첨부파일 ${newFiles.length}건이 등록되었습니다.`);
+    } else {
+      setToast('새 게시글이 등록되었습니다.');
+    }
     // 등록 직후 해당 글 상세로 바로 이동하거나 목록 1페이지로 갱신
     if (created?.bid) {
       setSearchParams({ bid: String(created.bid) });

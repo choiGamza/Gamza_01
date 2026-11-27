@@ -39,3 +39,6 @@ src/main/resources/static/
 ### OS ###
 .DS_Store
 Thumbs.db
+
+### Uploaded Files ###
+uploads/

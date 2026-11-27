@@ -53,6 +53,26 @@ public class AuthService {
     @Value("${mail.username:}")
     private String mailFrom;
 
+    @Transactional(readOnly = true)
+    public UserVO refreshSessionUser(UserVO sessionUser, HttpSession session) {
+        if (sessionUser == null || sessionUser.getUserId() == null || sessionUser.getUserId().isBlank()) {
+            return sessionUser;
+        }
+        try {
+            Member latest = memberRepository.findByUserIdAndDeleteFlag(sessionUser.getUserId(), 0).orElse(null);
+            if (latest == null) {
+                return sessionUser;
+            }
+            UserVO latestVo = latest.toVO(false);
+            fillDefaultProfile(latestVo);
+            SecuritySessionHelper.authenticate(latestVo, session);
+            return latestVo;
+        } catch (DataAccessException e) {
+            log.debug("세션 사용자 최신화 DB 조회 생략 ({}): {}", e.getClass().getSimpleName(), e.getMessage());
+            return sessionUser;
+        }
+    }
+
     @Transactional
     public Map<String, Object> login(LoginRequest req, HttpServletRequest request, HttpSession session) {
         String userId = req != null && req.userId() != null ? req.userId().trim() : "";

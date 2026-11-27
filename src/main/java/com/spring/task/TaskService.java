@@ -2,8 +2,10 @@ package com.spring.task;
 
 import com.spring.domain.entity.*;
 import com.spring.domain.repository.*;
+import com.spring.file.service.FileStorageService;
 import com.spring.global.error.BusinessException;
 import com.spring.global.error.ErrorCode;
+import com.spring.notification.service.NotificationService;
 import com.spring.task.dto.ProjectDetailProgressRequest;
 import com.spring.task.dto.TaskContentRequest;
 import com.spring.task.dto.TaskUpdateRequest;
@@ -26,6 +28,8 @@ public class TaskService {
     private final ProjectTaskRepository projectTaskRepository;
     private final ProjectTaskDetailRepository projectTaskDetailRepository;
     private final ProjectFileRepository projectFileRepository;
+    private final NotificationService notificationService;
+    private final FileStorageService fileStorageService;
 
     /* ==================== 개인 업무 (스티커 메모) ==================== */
 
@@ -139,10 +143,11 @@ public class TaskService {
                 }
             }
         }
+        String trimmedTitle = title.trim();
         for (String memberId : uniqueMembers) {
             projectMemberRepository.save(ProjectMember.builder()
                     .projectNumber(nextNumber)
-                    .title(title.trim())
+                    .title(trimmedTitle)
                     .userId(memberId)
                     .progress(0)
                     .sucess(0)
@@ -150,6 +155,19 @@ public class TaskService {
                     .important(0)
                     .build());
         }
+
+        String creatorName = !isBlank(sessionUser.getUserName())
+                ? sessionUser.getUserName()
+                : sessionUser.getUserId();
+        notificationService.notifyUsers(
+                uniqueMembers,
+                sessionUser.getUserId(),
+                NotificationService.TYPE_PROJECT,
+                "새 팀 프로젝트 배정",
+                creatorName + "님이 '" + trimmedTitle + "' 프로젝트에 참여 멤버로 배정했습니다.",
+                "/userTeamSchedule"
+        );
+
         return nextNumber;
     }
 
@@ -206,6 +224,7 @@ public class TaskService {
         projectTaskDetailRepository.deleteByProjectNumber(number);
         projectTaskRepository.deleteByProjectNumber(number);
         projectFileRepository.deleteByProjectNumber(number);
+        fileStorageService.deleteAllByTarget(FileStorageService.TARGET_PROJECT, String.valueOf(number));
         projectMemberRepository.deleteByProjectNumber(number);
     }
 

@@ -84,6 +84,50 @@ public class Member {
         this.position = position;
     }
 
+    public void updateByAdmin(
+            String userName,
+            String department,
+            String position,
+            String sex,
+            String registernum,
+            String phonenum,
+            String address,
+            String email,
+            String encodedPassword
+    ) {
+        if (userName != null && !userName.isBlank()) {
+            this.userName = userName.trim();
+        }
+        if (department != null && !department.isBlank()) {
+            this.department = department.trim();
+        }
+        if (position != null && !position.isBlank()) {
+            this.position = position.trim();
+        }
+        if (sex != null) {
+            this.sex = sex.trim();
+        }
+        if (registernum != null) {
+            this.registernum = registernum.trim();
+        }
+        if (phonenum != null) {
+            this.phonenum = phonenum.trim();
+        }
+        if (address != null) {
+            this.address = address.trim();
+        }
+        if (email != null) {
+            this.email = email.trim();
+        }
+        if (encodedPassword != null && !encodedPassword.isBlank()) {
+            this.userPw = encodedPassword;
+        }
+    }
+
+    public void changeProfileImg(String profileimg) {
+        this.profileimg = (profileimg == null || profileimg.isBlank()) ? "false" : profileimg.trim();
+    }
+
     public void updateProfile(String encodedPassword, String phonenum, String address, String email) {
         if (encodedPassword != null && !encodedPassword.isBlank()) {
             this.userPw = encodedPassword;

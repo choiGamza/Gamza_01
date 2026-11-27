@@ -49,7 +49,7 @@ public class AuthController {
         if (user == null) {
             throw new BusinessException(ErrorCode.UNAUTHORIZED);
         }
-        return ApiResponse.ok(user);
+        return ApiResponse.ok(authService.refreshSessionUser(user, session));
     }
 
     @Operation(summary = "로그아웃 (REST)")

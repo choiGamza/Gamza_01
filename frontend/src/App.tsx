@@ -6,6 +6,9 @@ import { LoginPage } from '@/pages/LoginPage';
 
 // 페이지별 Lazy Loading(코드 스플리팅)으로 초기 번들 크기를 대폭 줄입니다.
 const HomePage = lazy(() => import('@/pages/HomePage').then((m) => ({ default: m.HomePage })));
+const CalendarPage = lazy(() =>
+  import('@/pages/CalendarPage').then((m) => ({ default: m.CalendarPage })),
+);
 const OrganizationPage = lazy(() =>
   import('@/pages/OrganizationPage').then((m) => ({ default: m.OrganizationPage })),
 );
@@ -107,6 +110,7 @@ export default function App() {
           }
         >
           <Route path="/home" element={<HomePage />} />
+          <Route path="/calendar" element={<CalendarPage />} />
 
           {/* 근태 관리 (나의 월간 근무 리포트 / 관리자 전 직원 출근 현황) */}
           <Route path="/userAttendance" element={<AttendancePage />} />
