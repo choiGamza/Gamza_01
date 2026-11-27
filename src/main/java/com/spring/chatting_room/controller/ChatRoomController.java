@@ -11,8 +11,10 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -66,6 +68,18 @@ public class ChatRoomController {
         ChatRoomMessageVO saved = chatRoomService.sendMessage(
                 roomId, senderId, senderName, request.type(), request.content());
         return ApiResponse.ok(saved);
+    }
+
+    @Operation(summary = "특정 채팅방에 이미지 전송 (멀티파트 업로드 + 실시간 브로드캐스트)")
+    @PostMapping(value = "/rooms/{roomId}/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ApiResponse<ChatRoomMessageVO> sendImageMessage(
+            @PathVariable("roomId") Long roomId,
+            @RequestPart("file") MultipartFile file,
+            @RequestParam(value = "caption", required = false) String caption,
+            @AuthenticationPrincipal SessionUserPrincipal principal,
+            HttpSession session) {
+        UserVO user = SecuritySessionHelper.resolveUser(principal, session);
+        return ApiResponse.ok(chatRoomService.sendImageMessage(roomId, file, caption, user));
     }
 
     @Operation(summary = "기존 채팅방에 멤버 초대")

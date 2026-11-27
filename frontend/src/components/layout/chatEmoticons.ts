@@ -1,4 +1,4 @@
-import type { ChatMessageType, WorkSticker } from '@/types/chat';
+import type { ChatMessageType, ParsedChatImage, WorkSticker } from '@/types/chat';
 
 export interface EmojiCategory {
   id: string;
@@ -146,6 +146,27 @@ export function parseSticker(content: string): WorkSticker | null {
   };
 }
 
+export function parseChatImage(content: string): ParsedChatImage | null {
+  if (!content || !content.startsWith('IMAGE:')) {
+    return null;
+  }
+  const body = content.slice('IMAGE:'.length);
+  const parts = body.split('|');
+  if (parts.length < 2) {
+    return null;
+  }
+  const fileIdNum = Number(parts[0]);
+  const fileId = Number.isFinite(fileIdNum) && fileIdNum > 0 ? fileIdNum : null;
+  const url = parts[1] || (fileId ? `/api/files/${fileId}/view` : '');
+  if (!url) {
+    return null;
+  }
+  const fileName = parts[2] || 'image';
+  const caption = parts.length > 3 ? parts.slice(3).join('|') : '';
+  const downloadUrl = fileId ? `/api/files/${fileId}/download` : url;
+  return { fileId, url, downloadUrl, fileName, caption };
+}
+
 export function formatLastMessagePreview(
   content: string | null,
   type?: ChatMessageType | null,
@@ -156,6 +177,10 @@ export function formatLastMessagePreview(
   if (type === 'STICKER' || content.startsWith('STICKER:')) {
     const sticker = parseSticker(content);
     return sticker ? `${sticker.emoji} ${sticker.label}` : '[스티커]';
+  }
+  if (type === 'IMAGE' || content.startsWith('IMAGE:')) {
+    const img = parseChatImage(content);
+    return img?.caption ? `📷 ${img.caption}` : '📷 사진';
   }
   return content;
 }

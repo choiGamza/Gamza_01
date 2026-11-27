@@ -386,10 +386,8 @@ export function PersonalTaskPage() {
           ref={boardRef}
           style={{
             minHeight: `${boardHeight}px`,
-            backgroundImage: 'radial-gradient(#cbd5e1 1.1px, transparent 1.1px)',
-            backgroundSize: '22px 22px',
           }}
-          className="relative w-full overflow-x-auto rounded-2xl border border-slate-200/90 bg-[#f8fafc] shadow-inner"
+          className="sticky-dot-canvas relative w-full overflow-x-auto rounded-2xl border border-slate-200/90 shadow-inner"
         >
           {filteredNotes.length === 0 ? (
             <div className="flex h-[560px] flex-col items-center justify-center text-center">

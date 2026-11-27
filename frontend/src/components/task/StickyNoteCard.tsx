@@ -446,7 +446,7 @@ export function StickyNoteCard({
         height: `${note.height}px`,
         zIndex: note.zIndex,
       }}
-      className={`absolute flex flex-col overflow-hidden rounded-xl border ${theme.border} ${theme.bodyBg} transition-shadow ${
+      className={`absolute flex flex-col overflow-hidden rounded-xl border ${theme.border} ${theme.bodyBg} ${theme.text} transition-shadow ${
         isDragging || isResizing
           ? 'select-none shadow-2xl ring-2 ring-indigo-500/30'
           : 'shadow-md hover:shadow-lg'
@@ -545,7 +545,7 @@ export function StickyNoteCard({
         >
           <svg
             viewBox="0 0 10 10"
-            className="h-2.5 w-2.5 text-slate-700"
+            className="h-2.5 w-2.5 opacity-70"
             fill="none"
             stroke="currentColor"
             strokeWidth="1.5"

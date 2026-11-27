@@ -442,6 +442,39 @@ class DomainApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(greaterThanOrEqualTo(3)));
 
+        // 3-1. 채팅방 이미지 전송 + 비이미지 차단(400) + 비참여자 접근 차단(403)
+        MockMultipartFile chatImage = new MockMultipartFile(
+                "file", "wireframe.png", "image/png", new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A});
+        MvcResult imgSendRes = mockMvc.perform(multipart("/api/chat/rooms/{roomId}/images", dmRoomId)
+                        .file(chatImage)
+                        .param("caption", "화면 시안 공유드립니다")
+                        .with(user(devPrincipal())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.type").value("IMAGE"))
+                .andExpect(jsonPath("$.data.content", containsString("wireframe.png")))
+                .andExpect(jsonPath("$.data.content", containsString("화면 시안 공유드립니다")))
+                .andReturn();
+        String imgContent = objectMapper.readTree(imgSendRes.getResponse().getContentAsString())
+                .path("data").path("content").asText();
+        String[] imgParts = imgContent.substring("IMAGE:".length()).split("\\|");
+        String chatImageViewUrl = imgParts[1];
+
+        // 비이미지 파일은 400 차단
+        MockMultipartFile nonImage = new MockMultipartFile(
+                "file", "memo.txt", "text/plain", "not an image".getBytes());
+        mockMvc.perform(multipart("/api/chat/rooms/{roomId}/images", dmRoomId)
+                        .file(nonImage)
+                        .with(user(devPrincipal())))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("ERR-400"));
+
+        // 참여 멤버(dev2)는 이미지 조회 가능, 비참여자(plan1)는 403 차단
+        mockMvc.perform(get(chatImageViewUrl).with(user(dev2Principal())))
+                .andExpect(status().isOk());
+        mockMvc.perform(get(chatImageViewUrl).with(user(plan1Principal())))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ERR-403"));
+
         // 4. 멤버 추가 초대 (1:1 DM -> GROUP 승격, 3명)
         mockMvc.perform(post("/api/chat/rooms/{roomId}/members", dmRoomId)
                         .with(user(devPrincipal()))
@@ -451,16 +484,24 @@ class DomainApiIntegrationTest {
                 .andExpect(jsonPath("$.data.roomType").value("GROUP"))
                 .andExpect(jsonPath("$.data.memberCount").value(3));
 
+        // 초대 완료 후에는 plan1도 해당 방 이미지 조회 가능
+        mockMvc.perform(get(chatImageViewUrl).with(user(plan1Principal())))
+                .andExpect(status().isOk());
+
         // 5. 개설자도 관리자도 아닌 참여자(dev2)의 방 삭제 시도 -> 403 Forbidden
         mockMvc.perform(delete("/api/chat/rooms/{roomId}", dmRoomId).with(user(dev2Principal())))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("ERR-403"));
 
-        // 6. 개설자(dev1) 방 삭제 성공 후 재조회 시 404
+        // 6. 개설자(dev1) 방 삭제 성공 후 메시지·첨부 이미지 모두 정리(404)
         mockMvc.perform(delete("/api/chat/rooms/{roomId}", dmRoomId).with(user(devPrincipal())))
                 .andExpect(status().isOk());
 
         mockMvc.perform(get("/api/chat/rooms/{roomId}/messages", dmRoomId).with(user(devPrincipal())))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("ERR-404"));
+
+        mockMvc.perform(get(chatImageViewUrl).with(user(devPrincipal())))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("ERR-404"));
     }

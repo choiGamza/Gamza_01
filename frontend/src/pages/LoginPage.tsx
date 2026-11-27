@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { KeyRound, Phone, Sparkles, X } from 'lucide-react';
+import { KeyRound, Moon, Phone, Sparkles, Sun, X } from 'lucide-react';
 import { findPasswordApi } from '@/api/auth';
 import { extractErrorMessage } from '@/api/client';
 import { useAuth } from '@/context/AuthContext';
+import { useTheme } from '@/context/ThemeContext';
 
 export function LoginPage() {
   const { login } = useAuth();
+  const { isDark, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
   const [userId, setUserId] = useState('');
@@ -67,13 +69,28 @@ export function LoginPage() {
   };
 
   return (
-    <div
-      className="relative flex min-h-screen items-center justify-center p-4"
-      style={{
-        background:
-          'radial-gradient(circle at 15% 20%, rgba(79, 70, 229, 0.12) 0%, transparent 45%), radial-gradient(circle at 85% 80%, rgba(14, 165, 233, 0.12) 0%, transparent 45%), #f6f8fb',
-      }}
-    >
+    <div className="login-aurora-bg relative flex min-h-screen items-center justify-center p-4">
+      {/* 우측 상단 라이트/다크 테마 전환 버튼 */}
+      <button
+        type="button"
+        onClick={toggleTheme}
+        title={isDark ? '라이트 모드로 전환' : '다크 모드로 전환'}
+        aria-label={isDark ? '라이트 모드로 전환' : '다크 모드로 전환'}
+        className="fixed right-6 top-6 flex h-10 items-center gap-1.5 rounded-full border border-slate-200 bg-white/90 px-3.5 text-xs font-semibold text-slate-600 shadow-sm backdrop-blur-md transition-all hover:border-indigo-300 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-800/90 dark:text-amber-300 dark:hover:border-amber-400/50"
+      >
+        {isDark ? (
+          <>
+            <Sun className="h-4 w-4" />
+            <span>라이트</span>
+          </>
+        ) : (
+          <>
+            <Moon className="h-4 w-4" />
+            <span>다크</span>
+          </>
+        )}
+      </button>
+
       <div className="w-full max-w-[420px] rounded-3xl border border-slate-200 bg-white p-9 shadow-xl shadow-slate-900/5">
         <div className="mb-5 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-indigo-500 text-white shadow-lg shadow-indigo-500/30">
           <Sparkles className="h-6 w-6" />

@@ -9,6 +9,8 @@ import com.spring.domain.repository.ChatMessageRepository;
 import com.spring.domain.repository.ChatRoomMemberRepository;
 import com.spring.domain.repository.ChatRoomRepository;
 import com.spring.domain.repository.MemberRepository;
+import com.spring.file.dto.UploadedFileVO;
+import com.spring.file.service.FileStorageService;
 import com.spring.global.error.BusinessException;
 import com.spring.global.error.ErrorCode;
 import com.spring.vo.UserVO;
@@ -16,6 +18,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -34,6 +37,7 @@ public class ChatRoomService {
 
     public static final String MSG_TYPE_CHAT = "CHAT";
     public static final String MSG_TYPE_STICKER = "STICKER";
+    public static final String MSG_TYPE_IMAGE = "IMAGE";
     public static final String MSG_TYPE_SYSTEM = "SYSTEM";
 
     public static final String PUBLIC_ROOM_KEY = "PUBLIC:ALL";
@@ -45,6 +49,7 @@ public class ChatRoomService {
     private final ChatMessageRepository chatMessageRepository;
     private final MemberRepository memberRepository;
     private final SimpMessagingTemplate messagingTemplate;
+    private final FileStorageService fileStorageService;
 
     /**
      * 로그인 사용자의 기본 채팅방(전사 라운지 + 본인 부서방) 존재 및 참여를 보장합니다.
@@ -288,6 +293,54 @@ public class ChatRoomService {
         return messageVO;
     }
 
+    /**
+     * 채팅방에 이미지를 업로드하고 IMAGE 타입 메시지로 실시간 브로드캐스트합니다.
+     */
+    @Transactional
+    public ChatRoomMessageVO sendImageMessage(Long roomId, MultipartFile file, String caption, UserVO user) {
+        requireUser(user);
+        ChatRoom room = findRoomOrThrow(roomId);
+        ensureMembershipOrThrow(room, user);
+
+        String trimmedCaption = caption != null ? caption.trim() : "";
+        if (trimmedCaption.length() > 300) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "이미지 설명은 300자 이내로 입력해 주세요.");
+        }
+
+        UploadedFileVO uploaded = fileStorageService.uploadChatImage(room.getId(), file, user);
+        String safeName = uploaded.originalName().replace("|", "_");
+        String encodedContent = "IMAGE:" + uploaded.id() + "|" + uploaded.url() + "|" + safeName
+                + (trimmedCaption.isEmpty() ? "" : "|" + trimmedCaption);
+        if (encodedContent.length() > 1000) {
+            encodedContent = encodedContent.substring(0, 1000);
+        }
+
+        String resolvedName = (user.getUserName() != null && !user.getUserName().isBlank())
+                ? user.getUserName().trim()
+                : memberRepository.findByUserIdAndDeleteFlag(user.getUserId(), 0)
+                        .map(Member::getUserName)
+                        .orElse(user.getUserId());
+
+        ChatMessageEntity saved = chatMessageRepository.save(ChatMessageEntity.builder()
+                .roomId(room.getId())
+                .senderId(user.getUserId())
+                .senderName(resolvedName)
+                .messageType(MSG_TYPE_IMAGE)
+                .content(encodedContent)
+                .build());
+
+        ChatRoomMessageVO messageVO = toMessageVO(saved);
+        messagingTemplate.convertAndSend("/topic/room/" + room.getId(), messageVO);
+
+        List<String> memberIds = chatRoomMemberRepository.findByRoomIdOrderByJoinedAtAsc(room.getId())
+                .stream()
+                .map(ChatRoomMember::getUserId)
+                .toList();
+        notifyUsersRoomEvent(memberIds, "NEW_MESSAGE", room.getId(), messageVO);
+
+        return messageVO;
+    }
+
     @Transactional
     public ChatRoomVO inviteMembers(Long roomId, List<String> memberIds, UserVO user) {
         requireUser(user);
@@ -379,6 +432,7 @@ public class ChatRoomService {
 
         List<ChatRoomMember> remaining = chatRoomMemberRepository.findByRoomIdOrderByJoinedAtAsc(roomId);
         if (remaining.isEmpty()) {
+            fileStorageService.deleteAllByTarget(FileStorageService.TARGET_CHAT, String.valueOf(roomId));
             chatMessageRepository.deleteByRoomId(roomId);
             chatRoomRepository.delete(room);
             notifyUsersRoomEvent(List.of(user.getUserId()), "ROOM_DELETED", roomId, null);
@@ -415,6 +469,7 @@ public class ChatRoomService {
                 .collect(Collectors.toCollection(LinkedHashSet::new));
         notifyTargets.add(user.getUserId());
 
+        fileStorageService.deleteAllByTarget(FileStorageService.TARGET_CHAT, String.valueOf(roomId));
         chatMessageRepository.deleteByRoomId(roomId);
         chatRoomMemberRepository.deleteByRoomId(roomId);
         chatRoomRepository.delete(room);

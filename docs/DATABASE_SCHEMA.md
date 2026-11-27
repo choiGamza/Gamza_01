@@ -44,7 +44,7 @@
 | 3 | 근태 | `attendance` | `Attendance` | 직원 일일 출퇴근·근무시간·지각/조퇴·메모 🆕 |
 | 4 | 알림 | `notification` | `Notification` | 실시간 알림 센터 (공지·댓글·휴가·프로젝트·캘린더·전자결재 알림) 🆕 |
 | 5 | 캘린더 | `calendar_event` | `CalendarEvent` | 전사·부서·개인 공유 캘린더 일정 🆕 |
-| 6 | 파일/이미지 | `uploaded_file` | `UploadedFile` | 게시글·프로젝트·전자결재 첨부파일 및 사원 프로필 이미지 메타데이터 🆕 |
+| 6 | 파일/이미지 | `uploaded_file` | `UploadedFile` | 게시글·프로젝트·전자결재·메신저 첨부파일 및 사원 프로필 이미지 메타데이터 🆕 |
 | 7 | 전자결재 | `approval_document` | `ApprovalDocument` | 전자결재 기안 문서 (지출결의서·품의서·외근/출장·일반기안) 🆕 |
 | 8 | 전자결재 | `approval_line` | `ApprovalLine` | 전자결재 다단계 결재선 · 승인/반려 도장 및 의견 🆕 |
 | 9 | 전자결재 | `approval_reference` | `ApprovalReference` | 전자결재 참조인(CC · 열람/알림 공유 대상) 🆕 |
@@ -58,7 +58,7 @@
 | 17 | 팀 프로젝트 | `projectfile` | `ProjectFile` | 프로젝트 첨부파일 메타 정보 (레거시 호환) |
 | 18 | 메신저 | `chat_room` | `ChatRoom` | 멀티 채팅방 (전사/부서/1:1 DM/그룹) |
 | 19 | 메신저 | `chat_room_member` | `ChatRoomMember` | 채팅방 참여 멤버 매핑 |
-| 20 | 메신저 | `chat_message` | `ChatMessageEntity` | 채팅방 실시간 메시지 · 업무 스티커 · 시스템 안내 |
+| 20 | 메신저 | `chat_message` | `ChatMessageEntity` | 채팅방 실시간 메시지 · 이미지 · 업무 스티커 · 시스템 안내 |
 
 ---
 
@@ -198,8 +198,8 @@ erDiagram
 | 컬럼명 | MySQL 타입 | NULL | 키 / 제약 | 기본값 | Java 필드 | 설명 |
 | --- | --- | :-: | --- | --- | --- | --- |
 | `id` | `BIGINT` | NO | **PK**, `AUTO_INCREMENT` | - | `id` | 파일 일련번호 |
-| `target_type` | `VARCHAR(30)` | NO | **INDEX** | - | `targetType` | 첨부 대상 (`NOTICE`, `PROJECT`, `PROFILE`, `APPROVAL`) |
-| `target_id` | `VARCHAR(60)` | NO | **INDEX** | - | `targetId` | 대상 ID (게시글 `bid`, 프로젝트 `number`, 결재 문서 `id`, 직원 `user_id`) |
+| `target_type` | `VARCHAR(30)` | NO | **INDEX** | - | `targetType` | 첨부 대상 (`NOTICE`, `PROJECT`, `PROFILE`, `APPROVAL`, `CHAT`) |
+| `target_id` | `VARCHAR(60)` | NO | **INDEX** | - | `targetId` | 대상 ID (게시글 `bid`, 프로젝트 `number`, 결재 문서 `id`, 채팅방 `room_id`, 직원 `user_id`) |
 | `original_name` | `VARCHAR(255)` | NO | - | - | `originalName` | 원본 파일명 |
 | `stored_name` | `VARCHAR(255)` | NO | **UNIQUE** | - | `storedName` | 디스크 저장 UUID 파일명 |
 | `content_type` | `VARCHAR(120)` | NO | - | `'application/octet-stream'` | `contentType` | MIME 타입 (`image/png`, `application/pdf` 등) |
@@ -428,8 +428,8 @@ erDiagram
 | `room_id` | `BIGINT` | NO | **INDEX** (`idx_chat_message_room_id`) | - | `roomId` | `chat_room.id` |
 | `sender_id` | `VARCHAR(50)` | NO | - | - | `senderId` | 발신자 `user_id` (시스템 메시지는 `'SYSTEM'`) |
 | `sender_name` | `VARCHAR(60)` | NO | - | - | `senderName` | 발신자 표시 이름 |
-| `message_type` | `VARCHAR(20)` | NO | - | `'CHAT'` | `messageType` | 유형 (`CHAT`: 일반, `STICKER`: 원클릭 스티커, `SYSTEM`: 안내) |
-| `content` | `VARCHAR(1000)` | NO | - | - | `content` | 본문 (스티커 예: `STICKER:confirm\|🫡\|확인 완료!`) |
+| `message_type` | `VARCHAR(20)` | NO | - | `'CHAT'` | `messageType` | 유형 (`CHAT`: 일반, `IMAGE`: 이미지 전송, `STICKER`: 원클릭 스티커, `SYSTEM`: 안내) |
+| `content` | `VARCHAR(1000)` | NO | - | - | `content` | 본문 (이미지 예: `IMAGE:12\|/api/files/12/view\|photo.png\|설명`, 스티커 예: `STICKER:confirm\|🫡\|확인 완료!`) |
 | `created_at` | `DATETIME(6)` | NO | - | `NOW()` | `createdAt` | 전송 일시 |
 
 ---

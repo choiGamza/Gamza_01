@@ -27,7 +27,7 @@ public class ChatMessageEntity {
     @Column(name = "sender_name", nullable = false, length = 60)
     private String senderName;
 
-    /** CHAT(일반 메시지), STICKER(원클릭 스티커), SYSTEM(입장/초대/퇴장 안내) */
+    /** CHAT(일반 메시지), STICKER(원클릭 스티커), IMAGE(이미지 전송), SYSTEM(입장/초대/퇴장 안내) */
     @Column(name = "message_type", nullable = false, length = 20)
     private String messageType;
 

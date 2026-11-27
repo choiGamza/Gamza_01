@@ -4,6 +4,9 @@ import {
   useMemo,
   useRef,
   useState,
+  type ChangeEvent,
+  type ClipboardEvent,
+  type DragEvent,
   type FormEvent,
 } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -13,7 +16,10 @@ import {
   ArrowLeft,
   Building2,
   Check,
+  Download,
   Globe,
+  ImagePlus,
+  Loader2,
   LogOut,
   Maximize2,
   MessageCircle,
@@ -28,6 +34,7 @@ import {
   Users,
   WifiOff,
   X,
+  ZoomIn,
 } from 'lucide-react';
 import {
   createChatRoom,
@@ -36,6 +43,7 @@ import {
   fetchRoomMessages,
   inviteChatMembers,
   leaveChatRoom,
+  sendRoomImageMessage,
   sendRoomMessageRest,
 } from '@/api/chat';
 import { extractErrorMessage } from '@/api/client';
@@ -47,6 +55,7 @@ import type {
   ChatRoom,
   ChatRoomEvent,
   ChatRoomMessage,
+  ParsedChatImage,
   WorkSticker,
 } from '@/types/chat';
 import {
@@ -54,6 +63,7 @@ import {
   WORK_STICKERS,
   encodeSticker,
   formatLastMessagePreview,
+  parseChatImage,
   parseSticker,
 } from './chatEmoticons';
 
@@ -61,6 +71,22 @@ type ConnectionState = 'connecting' | 'connected' | 'error';
 type ViewMode = 'list' | 'create' | 'room';
 type PickerTab = 'emoji' | 'sticker';
 type ConfirmAction = 'delete' | 'leave' | null;
+
+const MAX_CHAT_IMAGE_BYTES = 10 * 1024 * 1024;
+const ALLOWED_CHAT_IMAGE_TYPES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/gif',
+  'image/webp',
+]);
+
+function formatByteSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${kb.toFixed(1)} KB`;
+  return `${(kb / 1024).toFixed(1)} MB`;
+}
 
 function getRoomTypeBadge(roomType: ChatRoom['roomType']) {
   switch (roomType) {
@@ -111,6 +137,11 @@ export function FloatingMessengerWidget() {
   const [pickerTab, setPickerTab] = useState<PickerTab>('emoji');
   const [emojiCategoryId, setEmojiCategoryId] = useState<string>(EMOJI_CATEGORIES[0].id);
   const [sending, setSending] = useState(false);
+  const [pendingImageFile, setPendingImageFile] = useState<File | null>(null);
+  const [pendingImagePreview, setPendingImagePreview] = useState<string | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [isDragOverRoom, setIsDragOverRoom] = useState(false);
+  const [lightboxImage, setLightboxImage] = useState<ParsedChatImage | null>(null);
 
   // 방 생성 / 멤버 초대 / 참여자 보기 / 삭제·나가기 확인 상태
   const [orgMembers, setOrgMembers] = useState<User[]>([]);
@@ -133,6 +164,7 @@ export function FloatingMessengerWidget() {
   const roomSubRef = useRef<StompSubscription | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
   const isOpenRef = useRef(isOpen);
   const viewModeRef = useRef(viewMode);
   const activeRoomIdRef = useRef(activeRoomId);
@@ -369,6 +401,111 @@ export function FloatingMessengerWidget() {
     }
   }, [bannerMsg]);
 
+  // 선택한 이미지 미리보기 ObjectURL 생명주기 정리
+  useEffect(() => {
+    if (!pendingImageFile) {
+      setPendingImagePreview(null);
+      return;
+    }
+    const url = URL.createObjectURL(pendingImageFile);
+    setPendingImagePreview(url);
+    return () => {
+      URL.revokeObjectURL(url);
+    };
+  }, [pendingImageFile]);
+
+  // 라이트박스 ESC 키 닫기
+  useEffect(() => {
+    if (!lightboxImage) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLightboxImage(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightboxImage]);
+
+  const clearPendingImage = () => {
+    setPendingImageFile(null);
+    if (imageInputRef.current) {
+      imageInputRef.current.value = '';
+    }
+  };
+
+  const selectPendingImage = (file: File | null) => {
+    if (!file) return;
+    const mime = (file.type || '').toLowerCase();
+    const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
+    const validExt = ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext);
+    if ((!mime || !ALLOWED_CHAT_IMAGE_TYPES.has(mime)) && !validExt) {
+      setBannerMsg({
+        type: 'error',
+        text: 'JPG, PNG, GIF, WEBP 형식의 이미지만 전송할 수 있습니다.',
+      });
+      return;
+    }
+    if (file.size > MAX_CHAT_IMAGE_BYTES) {
+      setBannerMsg({
+        type: 'error',
+        text: '채팅 이미지는 최대 10MB까지 전송할 수 있습니다.',
+      });
+      return;
+    }
+    setBannerMsg(null);
+    setPickerOpen(false);
+    setPendingImageFile(file);
+    window.setTimeout(() => inputRef.current?.focus(), 20);
+  };
+
+  const handleImageFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0] ?? null;
+    selectPendingImage(file);
+    e.target.value = '';
+  };
+
+  const handleInputPaste = (e: ClipboardEvent<HTMLInputElement>) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of Array.from(items)) {
+      if (item.kind === 'file' && item.type.startsWith('image/')) {
+        const file = item.getAsFile();
+        if (file) {
+          e.preventDefault();
+          const ext = file.type.split('/')[1]?.replace('jpeg', 'jpg') || 'png';
+          const namedFile =
+            file.name && file.name !== 'image.png'
+              ? file
+              : new File([file], `clipboard_${Date.now()}.${ext}`, { type: file.type });
+          selectPendingImage(namedFile);
+          return;
+        }
+      }
+    }
+  };
+
+  const handleRoomDragOver = (e: DragEvent<HTMLDivElement>) => {
+    if (e.dataTransfer?.types && Array.from(e.dataTransfer.types).includes('Files')) {
+      e.preventDefault();
+      setIsDragOverRoom(true);
+    }
+  };
+
+  const handleRoomDragLeave = (e: DragEvent<HTMLDivElement>) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+      setIsDragOverRoom(false);
+    }
+  };
+
+  const handleRoomDrop = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDragOverRoom(false);
+    const file = e.dataTransfer?.files?.[0] ?? null;
+    if (file) {
+      selectPendingImage(file);
+    }
+  };
+
   const openRoom = async (roomId: number) => {
     setBannerMsg(null);
     setActiveRoomId(roomId);
@@ -377,6 +514,7 @@ export function FloatingMessengerWidget() {
     setShowParticipants(false);
     setShowInvitePanel(false);
     setConfirmAction(null);
+    clearPendingImage();
     setUnreadMap((prev) => {
       if (!prev[roomId]) return prev;
       const next = { ...prev };
@@ -475,6 +613,28 @@ export function FloatingMessengerWidget() {
   const handleSendText = async (e: FormEvent) => {
     e.preventDefault();
     const trimmed = inputText.trim();
+    if (pendingImageFile) {
+      if (!activeRoomId || uploadingImage) return;
+      setUploadingImage(true);
+      setBannerMsg(null);
+      try {
+        const saved = await sendRoomImageMessage(activeRoomId, pendingImageFile, trimmed);
+        setMessages((prev) => (prev.some((m) => m.id === saved.id) ? prev : [...prev, saved]));
+        clearPendingImage();
+        setInputText('');
+        setPickerOpen(false);
+        void loadRooms(true);
+      } catch (err) {
+        setBannerMsg({
+          type: 'error',
+          text: extractErrorMessage(err, '이미지 전송에 실패했습니다.'),
+        });
+      } finally {
+        setUploadingImage(false);
+        inputRef.current?.focus();
+      }
+      return;
+    }
     if (!trimmed) return;
     setInputText('');
     setPickerOpen(false);
@@ -698,6 +858,7 @@ export function FloatingMessengerWidget() {
                     setShowInvitePanel(false);
                     setConfirmAction(null);
                     setBannerMsg(null);
+                    clearPendingImage();
                     void loadRooms(true);
                   }}
                   title="채팅방 목록으로"
@@ -1110,7 +1271,20 @@ export function FloatingMessengerWidget() {
 
           {/* ==================== VIEW 3: 채팅방 대화 ==================== */}
           {viewMode === 'room' && (
-            <div className="relative flex flex-1 flex-col overflow-hidden bg-[#f6f8fb]">
+            <div
+              onDragOver={handleRoomDragOver}
+              onDragLeave={handleRoomDragLeave}
+              onDrop={handleRoomDrop}
+              className="relative flex flex-1 flex-col overflow-hidden bg-[#f6f8fb]"
+            >
+              {/* 이미지 드래그 앤 드롭 오버레이 */}
+              {isDragOverRoom && (
+                <div className="pointer-events-none absolute inset-2 z-30 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-indigo-500 bg-indigo-50/90 text-indigo-700 backdrop-blur-[2px] dark:bg-slate-900/90 dark:text-indigo-300">
+                  <ImagePlus className="h-9 w-9" />
+                  <p className="mt-2 text-xs font-extrabold">여기에 이미지를 놓아 첨부하세요</p>
+                  <p className="mt-0.5 text-[10.5px] opacity-75">JPG · PNG · GIF · WEBP (최대 10MB)</p>
+                </div>
+              )}
               {/* 삭제/나가기 확인 바 */}
               {confirmAction && (
                 <div className="flex shrink-0 items-center justify-between gap-2 border-b border-rose-200 bg-rose-50 px-3.5 py-2.5">
@@ -1313,6 +1487,10 @@ export function FloatingMessengerWidget() {
                       msg.type === 'STICKER' || msg.content.startsWith('STICKER:')
                         ? parseSticker(msg.content)
                         : null;
+                    const chatImage =
+                      !sticker && (msg.type === 'IMAGE' || msg.content.startsWith('IMAGE:'))
+                        ? parseChatImage(msg.content)
+                        : null;
 
                     return (
                       <div
@@ -1363,6 +1541,64 @@ export function FloatingMessengerWidget() {
                                 <span className="mt-0.5 text-[9px] font-bold tracking-wider text-slate-400">
                                   {sticker.subtext}
                                 </span>
+                              </div>
+                            ) : chatImage ? (
+                              <div
+                                className={`overflow-hidden rounded-2xl border shadow-xs ${
+                                  isMine
+                                    ? 'rounded-br-sm border-indigo-500/40 bg-indigo-600 text-white'
+                                    : 'rounded-bl-sm border-slate-200/90 bg-white text-slate-800'
+                                }`}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => setLightboxImage(chatImage)}
+                                  className="group relative block max-w-[230px] overflow-hidden bg-slate-100 text-left focus:outline-none"
+                                  title="클릭하여 원본 크게 보기"
+                                >
+                                  <img
+                                    src={chatImage.url}
+                                    alt={chatImage.caption || chatImage.fileName}
+                                    loading="lazy"
+                                    onLoad={() =>
+                                      bottomRef.current?.scrollIntoView({ behavior: 'auto' })
+                                    }
+                                    className="max-h-56 w-full min-w-[140px] object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+                                  />
+                                  <span className="pointer-events-none absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-slate-900/60 text-white opacity-0 transition-opacity group-hover:opacity-100">
+                                    <ZoomIn className="h-3.5 w-3.5" />
+                                  </span>
+                                </button>
+                                {(chatImage.caption || chatImage.fileName) && (
+                                  <div className="flex items-center justify-between gap-2 px-3 py-1.5">
+                                    <p
+                                      className={`min-w-0 flex-1 whitespace-pre-wrap break-words text-[12px] leading-snug ${
+                                        chatImage.caption
+                                          ? isMine
+                                            ? 'font-medium text-white'
+                                            : 'font-medium text-slate-800'
+                                          : isMine
+                                            ? 'truncate text-[10.5px] text-indigo-100'
+                                            : 'truncate text-[10.5px] text-slate-400'
+                                      }`}
+                                    >
+                                      {chatImage.caption || chatImage.fileName}
+                                    </p>
+                                    <a
+                                      href={chatImage.downloadUrl}
+                                      download={chatImage.fileName}
+                                      onClick={(e) => e.stopPropagation()}
+                                      title="원본 이미지 다운로드"
+                                      className={`shrink-0 rounded-md p-1 transition-colors ${
+                                        isMine
+                                          ? 'text-indigo-100 hover:bg-white/15 hover:text-white'
+                                          : 'text-slate-400 hover:bg-slate-100 hover:text-indigo-600'
+                                      }`}
+                                    >
+                                      <Download className="h-3.5 w-3.5" />
+                                    </a>
+                                  </div>
+                                )}
                               </div>
                             ) : (
                               <div
@@ -1484,11 +1720,60 @@ export function FloatingMessengerWidget() {
                 </div>
               )}
 
+              {/* 선택한 이미지 미리보기 바 */}
+              {pendingImageFile && pendingImagePreview && (
+                <div className="flex shrink-0 items-center gap-2.5 border-t border-indigo-100 bg-indigo-50/60 px-3 py-2">
+                  <img
+                    src={pendingImagePreview}
+                    alt={pendingImageFile.name}
+                    className="h-12 w-12 shrink-0 rounded-lg border border-indigo-200 bg-white object-cover shadow-2xs"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-bold text-slate-800">
+                      {pendingImageFile.name}
+                    </p>
+                    <p className="text-[10.5px] text-slate-500">
+                      {formatByteSize(pendingImageFile.size)} · 설명을 입력하거나 바로 전송하세요
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={uploadingImage}
+                    onClick={clearPendingImage}
+                    title="첨부 취소"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
+
               {/* 메시지 입력 바 */}
               <form
                 onSubmit={(e) => void handleSendText(e)}
                 className="flex shrink-0 items-center gap-1.5 border-t border-slate-100 bg-white px-3 py-2.5"
               >
+                <input
+                  ref={imageInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/gif,image/webp"
+                  onChange={handleImageFileChange}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  disabled={uploadingImage}
+                  onClick={() => imageInputRef.current?.click()}
+                  title="이미지 첨부 (드래그·붙여넣기 가능)"
+                  aria-label="이미지 첨부"
+                  className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors disabled:opacity-40 ${
+                    pendingImageFile
+                      ? 'bg-indigo-100 text-indigo-600'
+                      : 'text-slate-500 hover:bg-slate-100 hover:text-indigo-600'
+                  }`}
+                >
+                  <ImagePlus className="h-5 w-5" />
+                </button>
                 <button
                   type="button"
                   onClick={() => setPickerOpen((prev) => !prev)}
@@ -1506,19 +1791,28 @@ export function FloatingMessengerWidget() {
                   type="text"
                   value={inputText}
                   onChange={(e) => setInputText(e.target.value)}
-                  maxLength={1000}
+                  onPaste={handleInputPaste}
+                  maxLength={pendingImageFile ? 300 : 1000}
                   placeholder={
-                    activeRoom ? `${activeRoom.name}에 메시지 입력...` : '메시지 입력...'
+                    pendingImageFile
+                      ? '이미지 설명 입력 (선택사항)...'
+                      : activeRoom
+                        ? `${activeRoom.name}에 메시지 입력...`
+                        : '메시지 입력...'
                   }
                   className="flex-1 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100"
                 />
                 <button
                   type="submit"
-                  disabled={!inputText.trim() || sending}
+                  disabled={(!inputText.trim() && !pendingImageFile) || sending || uploadingImage}
                   className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-xs transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
-                  aria-label="메시지 전송"
+                  aria-label={pendingImageFile ? '이미지 전송' : '메시지 전송'}
                 >
-                  <Send className="h-4 w-4" />
+                  {uploadingImage ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4" />
+                  )}
                 </button>
               </form>
             </div>
@@ -1562,6 +1856,53 @@ export function FloatingMessengerWidget() {
           )}
         </button>
       </div>
+
+      {/* 채팅 이미지 원본 크게 보기 라이트박스 */}
+      {lightboxImage && (
+        <div
+          onClick={() => setLightboxImage(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[90vh] max-w-[90vw] flex-col overflow-hidden rounded-2xl border border-slate-700/80 bg-slate-900 shadow-2xl"
+          >
+            <div className="flex items-center justify-between gap-4 border-b border-slate-800 px-4 py-3 text-white">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold">{lightboxImage.fileName}</p>
+                {lightboxImage.caption && (
+                  <p className="truncate text-xs text-slate-300">{lightboxImage.caption}</p>
+                )}
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <a
+                  href={lightboxImage.downloadUrl}
+                  download={lightboxImage.fileName}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-indigo-500"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  다운로드
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setLightboxImage(null)}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-300 transition-colors hover:bg-slate-800 hover:text-white"
+                  aria-label="닫기"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+            <div className="flex flex-1 items-center justify-center overflow-auto bg-slate-950/60 p-4">
+              <img
+                src={lightboxImage.url}
+                alt={lightboxImage.caption || lightboxImage.fileName}
+                className="max-h-[76vh] max-w-[84vw] rounded-lg object-contain"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,13 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronDown, LogOut, UserCog } from 'lucide-react';
+import { ChevronDown, LogOut, Monitor, Moon, Sun, UserCog } from 'lucide-react';
 import { getUserAvatarUrl } from '@/api/auth';
 import { useAuth } from '@/context/AuthContext';
+import { useTheme, type ThemeMode } from '@/context/ThemeContext';
 import { NotificationBell } from './NotificationBell';
 import { ProfileModal } from './ProfileModal';
 
+const THEME_OPTIONS: { value: ThemeMode; label: string; icon: typeof Sun }[] = [
+  { value: 'light', label: '라이트', icon: Sun },
+  { value: 'dark', label: '다크', icon: Moon },
+  { value: 'system', label: '시스템', icon: Monitor },
+];
+
 export function Topbar() {
   const { user, logout } = useAuth();
+  const { theme, isDark, setTheme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -41,7 +49,17 @@ export function Topbar() {
           </span>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            title={isDark ? '라이트 모드로 전환' : '다크 모드로 전환'}
+            aria-label={isDark ? '라이트 모드로 전환' : '다크 모드로 전환'}
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-slate-50/80 text-slate-600 transition-all hover:border-indigo-300 hover:bg-indigo-50/60 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-800/80 dark:text-amber-300 dark:hover:border-amber-400/50 dark:hover:bg-slate-800"
+          >
+            {isDark ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
+          </button>
+
           <NotificationBell />
 
           <div className="relative" ref={dropdownRef}>
@@ -63,7 +81,34 @@ export function Topbar() {
             </button>
 
             {menuOpen && (
-              <div className="absolute right-0 mt-2 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
+              <div className="absolute right-0 mt-2 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
+                {/* 화면 테마 선택 (라이트 / 다크 / 시스템) */}
+                <div className="px-2 py-1.5">
+                  <div className="mb-1.5 text-[11px] font-semibold text-slate-400">화면 테마</div>
+                  <div className="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800">
+                    {THEME_OPTIONS.map(({ value, label, icon: Icon }) => {
+                      const active = theme === value;
+                      return (
+                        <button
+                          key={value}
+                          type="button"
+                          onClick={() => setTheme(value)}
+                          className={`flex items-center justify-center gap-1 rounded-md py-1.5 text-[11px] font-semibold transition-all ${
+                            active
+                              ? 'bg-white text-indigo-600 shadow-xs dark:bg-slate-700 dark:text-indigo-300'
+                              : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+                          }`}
+                        >
+                          <Icon className="h-3 w-3" />
+                          <span>{label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="my-1 border-t border-slate-100" />
+
                 <button
                   type="button"
                   onClick={() => {

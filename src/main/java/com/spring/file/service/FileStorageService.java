@@ -1,12 +1,15 @@
 package com.spring.file.service;
 
 import com.spring.domain.entity.ApprovalDocument;
+import com.spring.domain.entity.ChatRoom;
 import com.spring.domain.entity.Member;
 import com.spring.domain.entity.Notice;
 import com.spring.domain.entity.UploadedFile;
 import com.spring.domain.repository.ApprovalDocumentRepository;
 import com.spring.domain.repository.ApprovalLineRepository;
 import com.spring.domain.repository.ApprovalReferenceRepository;
+import com.spring.domain.repository.ChatRoomMemberRepository;
+import com.spring.domain.repository.ChatRoomRepository;
 import com.spring.domain.repository.MemberRepository;
 import com.spring.domain.repository.NoticeRepository;
 import com.spring.domain.repository.ProjectMemberRepository;
@@ -42,9 +45,11 @@ public class FileStorageService {
     public static final String TARGET_PROJECT = "PROJECT";
     public static final String TARGET_PROFILE = "PROFILE";
     public static final String TARGET_APPROVAL = "APPROVAL";
+    public static final String TARGET_CHAT = "CHAT";
 
     private static final long MAX_GENERAL_FILE_BYTES = 20L * 1024 * 1024; // 20MB
     private static final long MAX_PROFILE_IMAGE_BYTES = 5L * 1024 * 1024; // 5MB
+    private static final long MAX_CHAT_IMAGE_BYTES = 10L * 1024 * 1024; // 10MB
     private static final Set<String> BLOCKED_EXTENSIONS = Set.of(
             "exe", "bat", "cmd", "sh", "com", "msi", "dll", "jsp", "jspx", "php", "asp", "aspx", "ps1", "vbs"
     );
@@ -61,6 +66,8 @@ public class FileStorageService {
     private final ApprovalDocumentRepository approvalDocumentRepository;
     private final ApprovalLineRepository approvalLineRepository;
     private final ApprovalReferenceRepository approvalReferenceRepository;
+    private final ChatRoomRepository chatRoomRepository;
+    private final ChatRoomMemberRepository chatRoomMemberRepository;
     private final Path uploadRoot;
 
     public FileStorageService(
@@ -71,6 +78,8 @@ public class FileStorageService {
             ApprovalDocumentRepository approvalDocumentRepository,
             ApprovalLineRepository approvalLineRepository,
             ApprovalReferenceRepository approvalReferenceRepository,
+            ChatRoomRepository chatRoomRepository,
+            ChatRoomMemberRepository chatRoomMemberRepository,
             @Value("${file.upload-dir:./uploads}") String uploadDir) {
         this.uploadedFileRepository = uploadedFileRepository;
         this.noticeRepository = noticeRepository;
@@ -79,6 +88,8 @@ public class FileStorageService {
         this.approvalDocumentRepository = approvalDocumentRepository;
         this.approvalLineRepository = approvalLineRepository;
         this.approvalReferenceRepository = approvalReferenceRepository;
+        this.chatRoomRepository = chatRoomRepository;
+        this.chatRoomMemberRepository = chatRoomMemberRepository;
         this.uploadRoot = Paths.get(uploadDir).toAbsolutePath().normalize();
     }
 
@@ -95,6 +106,9 @@ public class FileStorageService {
         } else if (TARGET_APPROVAL.equals(safeType)) {
             long docId = parseLong(targetId, "결재 문서 ID가 올바르지 않습니다.");
             requireApprovalAccess(docId, user);
+        } else if (TARGET_CHAT.equals(safeType)) {
+            long roomId = parseLong(targetId, "채팅방 ID가 올바르지 않습니다.");
+            requireChatRoomAccess(roomId, user);
         }
         return uploadedFileRepository.findByTargetTypeAndTargetIdOrderByIdAsc(safeType, targetId.trim())
                 .stream()
@@ -129,6 +143,32 @@ public class FileStorageService {
             throw new BusinessException(ErrorCode.FORBIDDEN, "기안자 본인 또는 관리자만 증빙 파일을 첨부할 수 있습니다.");
         }
         return storeMultipleFiles(TARGET_APPROVAL, String.valueOf(documentId), files, user);
+    }
+
+    /**
+     * 메신저 채팅방 이미지 업로드 (참여 멤버 전용, 최대 10MB, 이미지 확장자만 허용)
+     */
+    @Transactional
+    public UploadedFileVO uploadChatImage(long roomId, MultipartFile file, UserVO user) {
+        requireLogin(user);
+        requireChatRoomAccess(roomId, user);
+        if (file == null || file.isEmpty()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "전송할 이미지 파일을 선택해 주세요.");
+        }
+        if (file.getSize() > MAX_CHAT_IMAGE_BYTES) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "채팅 이미지는 최대 10MB까지 전송할 수 있습니다.");
+        }
+
+        String originalName = sanitizeOriginalName(file.getOriginalFilename());
+        String ext = extractExtension(originalName);
+        String contentType = resolveContentType(file.getContentType(), ext);
+        if (!contentType.startsWith("image/") || !IMAGE_EXTENSIONS.contains(ext)) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "채팅 이미지는 JPG, PNG, GIF, WEBP 형식만 전송할 수 있습니다.");
+        }
+
+        UploadedFile saved = savePhysicalAndRecord(
+                TARGET_CHAT, String.valueOf(roomId), file, originalName, ext, contentType, user);
+        return toVO(saved);
     }
 
     /**
@@ -200,6 +240,9 @@ public class FileStorageService {
         } else if (TARGET_APPROVAL.equals(meta.getTargetType())) {
             long docId = parseLong(meta.getTargetId(), "결재 문서 정보가 올바르지 않습니다.");
             requireApprovalAccess(docId, user);
+        } else if (TARGET_CHAT.equals(meta.getTargetType())) {
+            long roomId = parseLong(meta.getTargetId(), "채팅방 정보가 올바르지 않습니다.");
+            requireChatRoomAccess(roomId, user);
         }
 
         Path targetPath = resolveSafePath(meta.getStoredName());
@@ -390,7 +433,7 @@ public class FileStorageService {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "targetType이 필요합니다.");
         }
         String upper = raw.trim().toUpperCase(Locale.ROOT);
-        if (!Set.of(TARGET_NOTICE, TARGET_PROJECT, TARGET_PROFILE, TARGET_APPROVAL).contains(upper)) {
+        if (!Set.of(TARGET_NOTICE, TARGET_PROJECT, TARGET_PROFILE, TARGET_APPROVAL, TARGET_CHAT).contains(upper)) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "지원하지 않는 첨부 대상입니다.");
         }
         return upper;
@@ -430,6 +473,25 @@ public class FileStorageService {
         if (!member) {
             throw new BusinessException(ErrorCode.FORBIDDEN, "해당 프로젝트에 접근 권한이 없습니다.");
         }
+    }
+
+    private void requireChatRoomAccess(long roomId, UserVO user) {
+        ChatRoom room = chatRoomRepository.findById(roomId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "채팅방을 찾을 수 없습니다."));
+        if (isAdmin(user)) return;
+        if (chatRoomMemberRepository.existsByRoomIdAndUserId(room.getId(), user.getUserId())) {
+            return;
+        }
+        if ("PUBLIC".equals(room.getRoomType())) {
+            return;
+        }
+        if ("DEPARTMENT".equals(room.getRoomType())) {
+            String dept = user.getDepartment() != null ? user.getDepartment().replace("/", "").trim() : "";
+            if (!dept.isEmpty() && ("DEPT:" + dept).equals(room.getRoomKey())) {
+                return;
+            }
+        }
+        throw new BusinessException(ErrorCode.FORBIDDEN, "해당 채팅방의 이미지에 접근할 권한이 없습니다.");
     }
 
     private void requireLogin(UserVO user) {

@@ -1,6 +1,14 @@
 export type ChatRoomType = 'PUBLIC' | 'DEPARTMENT' | 'DIRECT' | 'GROUP';
 
-export type ChatMessageType = 'CHAT' | 'STICKER' | 'SYSTEM';
+export type ChatMessageType = 'CHAT' | 'STICKER' | 'IMAGE' | 'SYSTEM';
+
+export interface ParsedChatImage {
+  fileId: number | null;
+  url: string;
+  downloadUrl: string;
+  fileName: string;
+  caption: string;
+}
 
 export interface ChatRoomMember {
   userId: string;
